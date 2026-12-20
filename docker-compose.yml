@@ -1,0 +1,26 @@
+services:
+  n8n:
+    image: n8nio/n8n:1.82.3
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    env_file:
+      - path: .env.n8n
+        required: false
+    environment:
+      N8N_HOST: localhost
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+      WEBHOOK_URL: http://localhost:5678/
+      GENERIC_TIMEZONE: UTC
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_RUNNERS_ENABLED: "true"
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      OVERDUE_MAX_PAGES: ${OVERDUE_MAX_PAGES:-40}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n/workflows:/workflows:ro
+
+volumes:
+  n8n_data:

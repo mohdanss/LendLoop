@@ -1,0 +1,81 @@
+{
+  "name": "LendLoop Error Handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "error-trigger",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [0, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const execution = $json.execution || {};\nconst error = $json.trigger || $json;\nconst summary = String(error.error?.message || error.message || 'Workflow failed').slice(0, 180);\nconst eventId = execution.id ? `error-${execution.id}` : `error-${Date.now()}`;\nconsole.log(JSON.stringify({\n  workflow: $json.workflow?.name || 'unknown',\n  executionId: execution.id || null,\n  summary\n}));\nreturn [{\n  json: {\n    eventId: execution.retryOf || null,\n    errorSummary: summary,\n    executionId: execution.id || null,\n    receiptId: eventId\n  }\n}];"
+      },
+      "id": "sanitize-error",
+      "name": "Sanitize error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst body = JSON.stringify({\n  eventId: $json.eventId,\n  errorSummary: $json.errorSummary,\n  executionId: $json.executionId\n});\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst eventId = $json.receiptId;\nconst secret = $env.N8N_WRITEBACK_SECRET;\nif (!secret || !$env.CONVEX_SITE_URL) {\n  throw new Error('Error write-back is not configured');\n}\nconst signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${eventId}.${body}`).digest('hex');\nreturn [{\n  json: {\n    url: `${$env.CONVEX_SITE_URL}/integrations/n8n/errors`,\n    body,\n    headers: {\n      'content-type': 'application/json',\n      'x-lendloop-timestamp': timestamp,\n      'x-lendloop-event-id': eventId,\n      'x-lendloop-signature': `v1=${signature}`\n    }\n  }\n}];"
+      },
+      "id": "sign-error-writeback",
+      "name": "Sign error write-back",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "content-type", "value": "={{ $json.headers['content-type'] }}" },
+            { "name": "x-lendloop-timestamp", "value": "={{ $json.headers['x-lendloop-timestamp'] }}" },
+            { "name": "x-lendloop-event-id", "value": "={{ $json.headers['x-lendloop-event-id'] }}" },
+            { "name": "x-lendloop-signature", "value": "={{ $json.headers['x-lendloop-signature'] }}" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": { "timeout": 15000 }
+      },
+      "id": "record-error",
+      "name": "Record error in Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, 300],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [[{ "node": "Sanitize error", "type": "main", "index": 0 }]]
+    },
+    "Sanitize error": {
+      "main": [[{ "node": "Sign error write-back", "type": "main", "index": 0 }]]
+    },
+    "Sign error write-back": {
+      "main": [[{ "node": "Record error in Convex", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "tags": []
+}
