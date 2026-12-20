@@ -1,0 +1,186 @@
+{
+  "name": "LendLoop Overdue Reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "daily-schedule",
+      "name": "Daily schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst cursor = $json.cursor || null;\nconst body = JSON.stringify({ cursor, limit: 25 });\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst eventId = `overdue-scan-${timestamp}-${cursor || 'start'}`;\nconst secret = $env.N8N_WRITEBACK_SECRET;\nif (!secret || !$env.CONVEX_SITE_URL) {\n  throw new Error('Convex reminder endpoint is not configured');\n}\nconst signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${eventId}.${body}`).digest('hex');\nreturn [{\n  json: {\n    url: `${$env.CONVEX_SITE_URL}/integrations/n8n/overdue-loans`,\n    body,\n    headers: {\n      'content-type': 'application/json',\n      'x-lendloop-timestamp': timestamp,\n      'x-lendloop-event-id': eventId,\n      'x-lendloop-signature': `v1=${signature}`\n    }\n  }\n}];"
+      },
+      "id": "sign-overdue-request",
+      "name": "Sign overdue request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "content-type", "value": "={{ $json.headers['content-type'] }}" },
+            { "name": "x-lendloop-timestamp", "value": "={{ $json.headers['x-lendloop-timestamp'] }}" },
+            { "name": "x-lendloop-event-id", "value": "={{ $json.headers['x-lendloop-event-id'] }}" },
+            { "name": "x-lendloop-signature", "value": "={{ $json.headers['x-lendloop-signature'] }}" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": { "timeout": 15000 }
+      },
+      "id": "fetch-overdue",
+      "name": "Fetch overdue loans",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const loans = $json.loans || [];\nif (!loans.length) {\n  return [{ json: { empty: true, nextCursor: $json.nextCursor || null } }];\n}\nreturn loans.map((loan) => ({ json: { ...loan, empty: false, nextCursor: $json.nextCursor || null } }));"
+      },
+      "id": "split-loans",
+      "name": "Split loans",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.empty) {\n  return [{ json: { skipped: true, status: 'skipped', reason: 'no_eligible_loans' } }];\n}\nconst provider = ($env.NOTIFICATION_PROVIDER || 'log').toLowerCase();\nconst apiKey = $env.RESEND_API_KEY;\nconst from = $env.NOTIFICATION_FROM_EMAIL;\nconst subject = `Reminder: ${$json.toolName} is overdue`;\nconst text = `Please return ${$json.toolName}. The loan ended on ${$json.endDate}.`;\ntry {\n  if (provider === 'resend' && apiKey && from && $json.borrowerEmail) {\n    const response = await fetch('https://api.resend.com/emails', {\n      method: 'POST',\n      headers: {\n        Authorization: `Bearer ${apiKey}`,\n        'Content-Type': 'application/json'\n      },\n      body: JSON.stringify({ from, to: [$json.borrowerEmail], subject, text })\n    });\n    if (!response.ok) {\n      throw new Error(`Email provider failed with ${response.status}`);\n    }\n    return [{ json: { ...$json, status: 'sent', adapter: 'resend' } }];\n  }\n  console.log(JSON.stringify({ adapter: 'log', mock: true, loanId: $json.loanId, subject }));\n  return [{ json: { ...$json, status: 'mock_logged', adapter: 'log' } }];\n} catch (error) {\n  return [{ json: { ...$json, status: 'failed', errorSummary: 'Reminder delivery failed' } }];\n}"
+      },
+      "id": "send-reminder",
+      "name": "Send reminder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 300],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.skipped) {\n  return [{ json: $json }];\n}\nconst crypto = require('crypto');\nconst body = JSON.stringify({\n  loanId: $json.loanId,\n  reminderType: $json.reminderType,\n  scheduledDate: $json.scheduledDate,\n  idempotencyKey: $json.idempotencyKey,\n  status: $json.status,\n  errorSummary: $json.errorSummary || undefined\n});\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst eventId = `reminder-${$json.idempotencyKey}`;\nconst secret = $env.N8N_WRITEBACK_SECRET;\nconst signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${eventId}.${body}`).digest('hex');\nreturn [{\n  json: {\n    skipWrite: false,\n    url: `${$env.CONVEX_SITE_URL}/integrations/n8n/reminders/writeback`,\n    body,\n    headers: {\n      'content-type': 'application/json',\n      'x-lendloop-timestamp': timestamp,\n      'x-lendloop-event-id': eventId,\n      'x-lendloop-signature': `v1=${signature}`\n    }\n  }\n}];"
+      },
+      "id": "sign-reminder-writeback",
+      "name": "Sign reminder write-back",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.skipped }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "skip-empty",
+      "name": "Skip empty?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1440, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "content-type", "value": "={{ $json.headers['content-type'] }}" },
+            { "name": "x-lendloop-timestamp", "value": "={{ $json.headers['x-lendloop-timestamp'] }}" },
+            { "name": "x-lendloop-event-id", "value": "={{ $json.headers['x-lendloop-event-id'] }}" },
+            { "name": "x-lendloop-signature", "value": "={{ $json.headers['x-lendloop-signature'] }}" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": { "timeout": 15000 }
+      },
+      "id": "write-reminder",
+      "name": "Write reminder outcome",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1680, 400],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { ok: true, processed: $input.all().length } }];"
+      },
+      "id": "finish",
+      "name": "Finish",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1920, 300]
+    }
+  ],
+  "connections": {
+    "Daily schedule": {
+      "main": [[{ "node": "Sign overdue request", "type": "main", "index": 0 }]]
+    },
+    "Sign overdue request": {
+      "main": [[{ "node": "Fetch overdue loans", "type": "main", "index": 0 }]]
+    },
+    "Fetch overdue loans": {
+      "main": [[{ "node": "Split loans", "type": "main", "index": 0 }]]
+    },
+    "Split loans": {
+      "main": [[{ "node": "Send reminder", "type": "main", "index": 0 }]]
+    },
+    "Send reminder": {
+      "main": [[{ "node": "Sign reminder write-back", "type": "main", "index": 0 }]]
+    },
+    "Sign reminder write-back": {
+      "main": [[{ "node": "Skip empty?", "type": "main", "index": 0 }]]
+    },
+    "Skip empty?": {
+      "main": [
+        [{ "node": "Finish", "type": "main", "index": 0 }],
+        [{ "node": "Write reminder outcome", "type": "main", "index": 0 }]
+      ]
+    },
+    "Write reminder outcome": {
+      "main": [[{ "node": "Finish", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "tags": []
+}
