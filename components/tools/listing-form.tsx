@@ -68,7 +68,7 @@ export function ListingForm({
         <Label htmlFor="category">Category</Label>
         <select
           id="category"
-          className="h-11 w-full rounded-[8px] border border-line bg-paper-raised px-3 text-sm"
+          className="select"
           value={values.category}
           onChange={(event) =>
             setValues({
@@ -87,7 +87,7 @@ export function ListingForm({
         <Label htmlFor="condition">Condition</Label>
         <select
           id="condition"
-          className="h-11 w-full rounded-[8px] border border-line bg-paper-raised px-3 text-sm"
+          className="select"
           value={values.condition}
           onChange={(event) =>
             setValues({
@@ -112,7 +112,7 @@ export function ListingForm({
             setValues({ ...values, description: event.target.value })
           }
         />
-        <p className="mt-1 text-xs text-ink-soft">
+        <p className="mt-1 text-xs text-text-muted">
           {values.description.length}/{TOOL_DESCRIPTION_MAX}
         </p>
         <FieldError message={errors.description} />
@@ -121,7 +121,7 @@ export function ListingForm({
         {pending ? "Saving..." : submitLabel}
       </Button>
       {success ? (
-        <p className="text-sm font-semibold text-pine" role="status">
+        <p className="text-sm font-semibold text-link" role="status">
           Listing saved.
         </p>
       ) : null}

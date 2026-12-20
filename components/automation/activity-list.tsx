@@ -33,10 +33,10 @@ function ActivityList({
     | undefined;
 }) {
   if (events === undefined) {
-    return <p className="text-sm text-ink-soft">Loading automation activity...</p>;
+    return <p className="text-sm text-text-muted">Loading automation activity...</p>;
   }
   if (events.length === 0) {
-    return <p className="text-sm text-ink-soft">No automation history yet.</p>;
+    return <p className="text-sm text-text-muted">No automation history yet.</p>;
   }
   return (
     <ul className="space-y-2">
@@ -44,7 +44,7 @@ function ActivityList({
         <li key={event._id} className="flex items-center justify-between gap-3 text-sm">
           <span>
             {event.summary}
-            <span className="block text-ink-soft">
+            <span className="block text-text-muted">
               {formatTimestamp(event.createdAt)}
             </span>
           </span>

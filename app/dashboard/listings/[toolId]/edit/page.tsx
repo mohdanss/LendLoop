@@ -20,8 +20,8 @@ export default function EditListingPage() {
 
   return (
     <div>
-      <h1 className="font-display text-4xl">Edit listing</h1>
-      <div className="mt-6">
+      <h1 className="page-title">Edit listing</h1>
+      <div className="card mt-6 max-w-xl p-5">
         <ListingForm
           initial={tool}
           submitLabel="Save changes"

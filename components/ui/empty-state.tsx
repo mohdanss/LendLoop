@@ -1,3 +1,4 @@
+import { House } from "@phosphor-icons/react";
 import Link from "next/link";
 import { Button } from "./button";
 
@@ -13,18 +14,19 @@ export function EmptyState({
   actionLabel?: string;
 }) {
   return (
-    <div className="rounded-[16px] border border-dashed border-line bg-paper-raised px-6 py-12 text-center">
-      <h2 className="font-display text-2xl text-ink">{title}</h2>
-      <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-soft">
-        {description}
-      </p>
-      {actionHref && actionLabel ? (
-        <div className="mt-5">
+    <div className="card">
+      <div className="empty">
+        <div className="ill" aria-hidden="true">
+          <House size={36} />
+        </div>
+        <h4>{title}</h4>
+        <p>{description}</p>
+        {actionHref && actionLabel ? (
           <Link href={actionHref}>
             <Button>{actionLabel}</Button>
           </Link>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
     </div>
   );
 }

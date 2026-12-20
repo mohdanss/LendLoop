@@ -25,7 +25,7 @@ export default function ListingsPage() {
   return (
     <div>
       <div className="flex items-center justify-between gap-4">
-        <h1 className="font-display text-4xl">My listings</h1>
+        <h1 className="page-title">My listings</h1>
         <Link href="/dashboard/listings/new">
           <Button>List a tool</Button>
         </Link>
@@ -45,11 +45,11 @@ export default function ListingsPage() {
             {results.map((tool) => (
               <article
                 key={tool._id}
-                className="flex flex-col gap-3 rounded-[16px] border border-line bg-paper-raised p-4 md:flex-row md:items-center md:justify-between"
+                className="flex flex-col gap-3 card p-4 md:flex-row md:items-center md:justify-between"
               >
                 <div>
-                  <h2 className="font-display text-2xl">{tool.name}</h2>
-                  <p className="text-sm text-ink-soft">
+                  <h2 className="text-[18px] leading-[26px]">{tool.name}</h2>
+                  <p className="text-sm text-text-muted">
                     {tool.category} · {tool.condition}
                   </p>
                   <div className="mt-2">

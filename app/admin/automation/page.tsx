@@ -23,17 +23,17 @@ export default function AdminAutomationPage() {
 
   return (
     <div>
-      <h1 className="font-display text-4xl">Automation status</h1>
+      <h1 className="page-title">Automation status</h1>
       <div className="mt-6 space-y-3">
         {results.map((event) => (
           <article
             key={event._id}
-            className="rounded-[16px] border border-line bg-paper-raised p-4"
+            className="card p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="font-semibold">{event.summary}</p>
-                <p className="text-sm text-ink-soft">
+                <p className="text-sm text-text-muted">
                   {event.eventType} · {formatTimestamp(event.createdAt)}
                 </p>
               </div>

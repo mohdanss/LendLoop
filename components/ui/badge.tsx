@@ -1,17 +1,22 @@
 import { cn } from "@/lib/utils";
 
 const tones: Record<string, string> = {
-  pending: "bg-copper-soft text-warning",
-  approved: "bg-sage text-pine",
-  declined: "bg-[#f3d6d6] text-danger",
-  cancelled: "bg-line/60 text-ink-soft",
-  scheduled: "bg-sage text-pine",
-  active: "bg-pine text-white",
-  returned: "bg-line/70 text-ink",
-  overdue: "bg-[#f3d6d6] text-danger",
-  available: "bg-sage text-pine",
-  on_loan: "bg-copper-soft text-warning",
-  trusted: "bg-pine text-white",
+  pending: "yellow",
+  approved: "green",
+  declined: "red",
+  cancelled: "",
+  scheduled: "teal",
+  active: "solid",
+  returned: "",
+  overdue: "red",
+  available: "green",
+  on_loan: "yellow",
+  trusted: "brand",
+  skipped: "",
+  mock_logged: "teal",
+  delivered: "green",
+  failed: "red",
+  retrying: "yellow",
 };
 
 export function StatusBadge({
@@ -23,14 +28,6 @@ export function StatusBadge({
 }) {
   const label = status.replaceAll("_", " ");
   return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize",
-        tones[status] ?? "bg-line/60 text-ink",
-        className,
-      )}
-    >
-      {label}
-    </span>
+    <span className={cn("badge", tones[status] ?? "", className)}>{label}</span>
   );
 }

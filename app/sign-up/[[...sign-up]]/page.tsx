@@ -11,8 +11,8 @@ export default function SignUpPage() {
           <SignUp routing="path" path="/sign-up" signInUrl="/sign-in" />
         ) : (
           <div className="max-w-lg">
-            <h1 className="font-display text-3xl">Sign up needs Clerk</h1>
-            <p className="mt-3 text-sm leading-6 text-ink-soft">
+            <h1 className="text-[22px] leading-[30px]">Sign up needs Clerk</h1>
+            <p className="mt-3 text-sm leading-6 text-text-muted">
               Add Clerk keys from `.env.example` to enable account creation.
             </p>
           </div>

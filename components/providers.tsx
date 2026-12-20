@@ -5,6 +5,7 @@ import { ConvexProvider, ConvexReactClient } from "convex/react";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { createContext, useContext, useMemo } from "react";
 import { Toaster } from "sonner";
+import { ThemeProvider } from "@/components/theme-provider";
 import { configuredClerkKey, configuredConvexUrl } from "@/lib/utils";
 
 type AppConfig = {
@@ -56,14 +57,30 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }
 
   const tree = (
-    <AppConfigContext.Provider value={config}>
-      {content}
-      <Toaster position="top-right" richColors />
-    </AppConfigContext.Provider>
+    <ThemeProvider>
+      <AppConfigContext.Provider value={config}>
+        {content}
+        <Toaster position="top-right" richColors />
+      </AppConfigContext.Provider>
+    </ThemeProvider>
   );
 
   if (clerkKey) {
-    return <ClerkProvider publishableKey={clerkKey}>{tree}</ClerkProvider>;
+    return (
+      <ClerkProvider
+        publishableKey={clerkKey}
+        appearance={{
+          variables: {
+            colorPrimary: "#1b4f9c",
+            borderRadius: "12px",
+            fontFamily: "var(--font-body)",
+            fontFamilyButtons: "var(--font-display)",
+          },
+        }}
+      >
+        {tree}
+      </ClerkProvider>
+    );
   }
   return tree;
 }

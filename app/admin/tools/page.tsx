@@ -24,16 +24,16 @@ export default function AdminToolsPage() {
 
   return (
     <div>
-      <h1 className="font-display text-4xl">Tool listings</h1>
+      <h1 className="page-title">Tool listings</h1>
       <div className="mt-6 space-y-3">
         {results.map((tool) => (
           <article
             key={tool._id}
-            className="flex items-center justify-between rounded-[16px] border border-line bg-paper-raised p-4"
+            className="flex items-center justify-between card p-4"
           >
             <div>
               <h2 className="font-semibold">{tool.name}</h2>
-              <p className="text-sm text-ink-soft">
+              <p className="text-sm text-text-muted">
                 {tool.category} · {tool.ownerDisplayName}
               </p>
             </div>

@@ -19,20 +19,20 @@ export default function AdminLoansPage() {
 
   return (
     <div>
-      <h1 className="font-display text-4xl">All loans</h1>
+      <h1 className="page-title">All loans</h1>
       <div className="mt-6 space-y-3">
         {results.map((loan) => (
           <article
             key={loan._id}
-            className="rounded-[16px] border border-line bg-paper-raised p-4"
+            className="card p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="font-semibold">{loan.toolName}</h2>
-                <p className="text-sm text-ink-soft">
+                <p className="text-sm text-text-muted">
                   {loan.borrowerName} from {loan.lenderName}
                 </p>
-                <p className="text-sm text-ink-soft">
+                <p className="text-sm text-text-muted">
                   {formatIsoDate(loan.startDate)} – {formatIsoDate(loan.endDate)}
                 </p>
               </div>

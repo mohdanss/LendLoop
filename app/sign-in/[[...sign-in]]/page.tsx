@@ -11,8 +11,8 @@ export default function SignInPage() {
           <SignIn routing="path" path="/sign-in" signUpUrl="/sign-up" />
         ) : (
           <div className="max-w-lg">
-            <h1 className="font-display text-3xl">Sign in needs Clerk</h1>
-            <p className="mt-3 text-sm leading-6 text-ink-soft">
+            <h1 className="text-[22px] leading-[30px]">Sign in needs Clerk</h1>
+            <p className="mt-3 text-sm leading-6 text-text-muted">
               Add Clerk keys from `.env.example` to enable sign in. The rest of
               the authentication flow is already wired.
             </p>

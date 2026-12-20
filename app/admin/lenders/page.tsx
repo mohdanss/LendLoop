@@ -21,16 +21,16 @@ export default function AdminLendersPage() {
 
   return (
     <div>
-      <h1 className="font-display text-4xl">Trusted lenders</h1>
+      <h1 className="page-title">Trusted lenders</h1>
       <div className="mt-6 space-y-3">
         {results.map((user) => (
           <article
             key={user._id}
-            className="flex items-center justify-between rounded-[16px] border border-line bg-paper-raised p-4"
+            className="flex items-center justify-between card p-4"
           >
             <div>
               <h2 className="font-semibold">{user.displayName}</h2>
-              <p className="text-sm text-ink-soft">{user.email}</p>
+              <p className="text-sm text-text-muted">{user.email}</p>
               {user.isTrustedLender ? (
                 <div className="mt-2">
                   <StatusBadge status="trusted" />

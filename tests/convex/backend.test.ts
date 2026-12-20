@@ -95,6 +95,18 @@ describe("security and business rules", () => {
     expect(preview[0]).not.toHaveProperty("description");
     expect(preview[0]).not.toHaveProperty("ownerId");
     expect(JSON.stringify(preview)).not.toContain("alice@example.com");
+    const listed = await t.query(api.tools.listPublic, {
+      paginationOpts: { numItems: 10, cursor: null },
+    });
+    const detail = await t.query(api.tools.getPublic, {
+      toolId: listed.page[0]!._id,
+    });
+    expect(detail).toEqual(
+      expect.objectContaining({ name: "Tent", category: "Camping" }),
+    );
+    expect(detail).not.toHaveProperty("description");
+    expect(detail).not.toHaveProperty("ownerId");
+    expect(JSON.stringify(detail)).not.toContain("alice@example.com");
   });
 
   it("blocks borrowing your own tool and overlapping approved dates", async () => {

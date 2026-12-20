@@ -24,7 +24,7 @@ export default function MyRequestsPage() {
 
   return (
     <div>
-      <h1 className="font-display text-4xl">My requests</h1>
+      <h1 className="page-title">My requests</h1>
       <div className="mt-8">
         {status === "LoadingFirstPage" ? (
           <PageSkeleton />
@@ -40,16 +40,16 @@ export default function MyRequestsPage() {
             {results.map((request) => (
               <article
                 key={request._id}
-                className="rounded-[16px] border border-line bg-paper-raised p-5"
+                className="card p-5"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h2 className="font-display text-2xl">{request.toolName}</h2>
-                    <p className="text-sm text-ink-soft">
+                    <h2 className="text-[18px] leading-[26px]">{request.toolName}</h2>
+                    <p className="text-sm text-text-muted">
                       {formatIsoDate(request.startDate)} –{" "}
                       {formatIsoDate(request.endDate)}
                     </p>
-                    <p className="text-sm text-ink-soft">
+                    <p className="text-sm text-text-muted">
                       Updated {formatTimestamp(request.updatedAt)}
                     </p>
                   </div>
@@ -65,7 +65,7 @@ export default function MyRequestsPage() {
                     </Button>
                   </div>
                 ) : null}
-                <div className="mt-4 border-t border-line pt-4">
+                <div className="mt-4 border-t border-border pt-4">
                   <RequestAutomation requestId={request._id} />
                 </div>
               </article>

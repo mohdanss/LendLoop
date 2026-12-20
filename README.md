@@ -61,8 +61,10 @@ npx convex env set CLERK_JWT_ISSUER_DOMAIN https://your-app.clerk.accounts.dev
 npx convex env set ADMIN_CLERK_USER_IDS user_your_clerk_id
 npx convex env set N8N_WEBHOOK_SIGNING_SECRET replace_with_long_random_value
 npx convex env set N8N_WRITEBACK_SECRET replace_with_another_long_random_value
-npx convex env set N8N_REQUEST_WEBHOOK_URL http://127.0.0.1:5678/webhook/lendloop-request-notifications
+npx convex env set N8N_REQUEST_WEBHOOK_URL https://your-reachable-n8n-host/webhook/lendloop-request-notifications
 ```
+
+A Convex cloud action cannot reach n8n on `127.0.0.1`. Point `N8N_REQUEST_WEBHOOK_URL` at a host Convex can call, keep the same signing secrets in Convex and `.env.n8n`, set `CONVEX_SITE_URL` in `.env.n8n` to the real `https://<deployment>.convex.site` value, and activate the imported workflows.
 
 After `npx convex dev`, let Convex regenerate `convex/_generated/` so the committed bootstrap types are replaced.
 
@@ -71,6 +73,8 @@ After `npx convex dev`, let Convex regenerate `convex/_generated/` so the commit
 ```bash
 npm run dev
 ```
+
+Start the app with `npm run dev` from this directory. Next.js listens on port 3000. On this machine Cursor occupies `127.0.0.1:3000` and `[::1]:3000`, so `http://127.0.0.1:3000` does not reach the app. The LAN address `http://192.168.18.68:3000` does return the public pages. Clerk session cookies call `crypto.subtle.digest`, which browsers expose only in a secure context. `http://localhost` is a secure context; a plain HTTP LAN address is not, so the console reports `Suffixed cookie failed due to Cannot read properties of undefined (reading 'digest')` and signed-in browsing stays locked on the LAN URL. Signed-in review needs `http://localhost` (or HTTPS). Next.js also refuses a second `next dev` in the same checkout while port 3000 is already serving this app. Set `NEXT_PUBLIC_SITE_URL` only when you have a real origin; local review falls back to `http://localhost:3000` unless `PORT` is set.
 
 6. Start n8n:
 
@@ -95,20 +99,24 @@ npm test
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Next.js public | Clerk browser SDK |
 | `CLERK_SECRET_KEY` | Next.js server | Clerk server SDK |
 | `NEXT_PUBLIC_CONVEX_URL` | Next.js public | Convex client |
+| `NEXT_PUBLIC_CONVEX_SITE_URL` | Next.js public | Convex HTTP actions origin |
+| `NEXT_PUBLIC_SITE_URL` | Next.js public | Canonical origin for metadata, Open Graph, robots, and sitemap. If unset, LendLoop uses `http://localhost:3000`, or `http://localhost:$PORT` when `PORT` is set |
 | `CONVEX_DEPLOYMENT` | local Convex CLI | Dev deployment name |
 | `CLERK_JWT_ISSUER_DOMAIN` | Convex | Verify Clerk JWTs |
 | `ADMIN_CLERK_USER_IDS` | Convex | Comma-separated Clerk user IDs that become admins |
-| `N8N_REQUEST_WEBHOOK_URL` | Convex | n8n notification webhook |
+| `N8N_REQUEST_WEBHOOK_URL` | Convex | n8n notification webhook. Cloud Convex cannot call `127.0.0.1`; use a URL Convex can reach |
 | `N8N_WEBHOOK_SIGNING_SECRET` | Convex and n8n | Sign Convex → n8n events |
 | `N8N_WRITEBACK_SECRET` | Convex and n8n | Sign n8n → Convex calls |
 | `REMINDER_INTERVAL_DAYS` | Convex | Days between overdue reminders |
 | `MAX_REMINDERS_PER_LOAN` | Convex | Cap on reminders per loan |
+| `N8N_ENCRYPTION_KEY` | n8n | Encrypts n8n credentials at rest |
+| `CONVEX_SITE_URL` | n8n | Convex HTTP actions origin for write-back |
 | `NOTIFICATION_PROVIDER` | n8n | `log` or `resend` |
 | `RESEND_API_KEY` | n8n | Optional email provider key |
 | `NOTIFICATION_FROM_EMAIL` | n8n | From address for real email |
 | `OVERDUE_MAX_PAGES` | n8n | Maximum overdue reminder pages per run (default 40) |
 
-Public variables are safe for the browser. Secrets stay in server or n8n environment files. `.env.example` contains placeholders only.
+Public variables are safe for the browser. Secrets stay in server or n8n environment files. `.env.example` and `.env.n8n.example` contain placeholders only. If `N8N_REQUEST_WEBHOOK_URL` or `N8N_WEBHOOK_SIGNING_SECRET` is unset, Convex records the notification as **skipped**, not failed. The borrow request itself still succeeds. Activate the imported n8n workflows before expecting a production webhook to answer.
 
 ## Authentication and admin provisioning
 

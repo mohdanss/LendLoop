@@ -1,22 +1,25 @@
 "use client";
 
-import { usePaginatedQuery } from "convex/react";
+import { useAuth } from "@clerk/nextjs";
+import { Lock } from "@phosphor-icons/react";
+import { useConvexAuth, usePaginatedQuery } from "convex/react";
+import Link from "next/link";
 import { PublicShell } from "@/components/layout/public-shell";
 import { useAppConfig } from "@/components/providers";
-import { EmptyState } from "@/components/ui/empty-state";
-import { PageSkeleton } from "@/components/ui/skeleton";
-import { api } from "@/convex/_generated/api";
-import Link from "next/link";
+import { SignedInBrowse } from "@/components/tools/signed-in-browse";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ToolGridSkeleton } from "@/components/ui/skeleton";
+import { api } from "@/convex/_generated/api";
 
-function LiveBrowse() {
+function PublicBrowse() {
   const { results, status, loadMore } = usePaginatedQuery(
     api.tools.listPublic,
     {},
     { initialNumItems: 12 },
   );
 
-  if (status === "LoadingFirstPage") return <PageSkeleton />;
+  if (status === "LoadingFirstPage") return <ToolGridSkeleton />;
   if (results.length === 0) {
     return (
       <EmptyState
@@ -32,13 +35,17 @@ function LiveBrowse() {
     <>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {results.map((tool) => (
-          <article
+          <Link
             key={tool._id}
-            className="rounded-[16px] border border-line bg-paper-raised p-5"
+            href={`/browse/${tool._id}`}
+            className="card hover block p-5 no-underline hover:no-underline"
           >
-            <p className="text-xs font-semibold text-copper">{tool.category}</p>
-            <h2 className="mt-2 font-display text-2xl">{tool.name}</h2>
-          </article>
+            <p className="text-xs font-semibold text-brand-700">{tool.category}</p>
+            <h2 className="mt-2 text-[18px] leading-[26px]">{tool.name}</h2>
+            <p className="mt-3 text-sm text-text-muted">
+              Sign in to view details and request this tool.
+            </p>
+          </Link>
         ))}
       </div>
       {status === "CanLoadMore" ? (
@@ -52,32 +59,111 @@ function LiveBrowse() {
   );
 }
 
+function BrowseContent() {
+  const { clerkConfigured, convexConfigured } = useAppConfig();
+  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoading, isAuthenticated } = useConvexAuth();
+
+  if (!convexConfigured) {
+    return (
+      <EmptyState
+        title="Listings need Convex"
+        description="Connect a Convex deployment to load live public tools."
+      />
+    );
+  }
+
+  if (clerkConfigured && (!isLoaded || (isSignedIn && isLoading))) {
+    return <ToolGridSkeleton />;
+  }
+
+  if (clerkConfigured && isSignedIn) {
+    if (!isAuthenticated) {
+      return (
+        <EmptyState
+          title="Signed in, but listings are locked"
+          description="Clerk has a session, but Convex did not accept it. Open this app on localhost so the browser can keep the Clerk session cookie, then refresh."
+          actionHref="/dashboard/browse"
+          actionLabel="Open signed-in browse"
+        />
+      );
+    }
+    return (
+      <>
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-text-muted">
+          You are signed in. Open a tool to see details and request dates.
+        </p>
+        <div className="mt-8">
+          <SignedInBrowse />
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div className="lock-banner mt-5">
+        <Lock className="mt-0.5 h-5 w-5 shrink-0 text-brand-700" aria-hidden="true" />
+        <div>
+          <p className="font-display text-[16px] text-text-strong">
+            Sign in to explore these tools
+          </p>
+          <p className="mt-1 text-sm leading-6 text-text-muted">
+            Anyone can see the names. Sign in to open a listing, check dates, and
+            send a borrow request.
+          </p>
+          <div className="mt-3">
+            <Link href="/sign-in">
+              <Button>Sign in to continue</Button>
+            </Link>
+          </div>
+        </div>
+      </div>
+      <div className="mt-8">
+        <PublicBrowse />
+      </div>
+    </>
+  );
+}
+
 export default function BrowsePage() {
-  const { convexConfigured } = useAppConfig();
   return (
     <PublicShell>
-      <main className="mx-auto max-w-6xl px-4 py-12">
-        <h1 className="font-display text-4xl">Browse tools</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-ink-soft">
-          Anyone can see which tools are listed. Sign in to view details and
-          request a tool.
-        </p>
-        <div className="mt-4">
-          <Link href="/sign-in" className="text-sm font-semibold text-pine">
-            Sign in to request a tool
-          </Link>
-        </div>
-        <div className="mt-8">
-          {convexConfigured ? (
-            <LiveBrowse />
-          ) : (
-            <EmptyState
-              title="Listings need Convex"
-              description="Connect a Convex deployment to load live public tools."
-            />
-          )}
-        </div>
+      <main className="mx-auto max-w-[1100px] px-4 py-12">
+        <h1 className="page-title">Browse tools</h1>
+        <BrowseGate />
       </main>
     </PublicShell>
+  );
+}
+
+function BrowseGate() {
+  const { clerkConfigured } = useAppConfig();
+  if (!clerkConfigured) {
+    return <SignedOutBrowseWithoutClerk />;
+  }
+  return <BrowseContent />;
+}
+
+function SignedOutBrowseWithoutClerk() {
+  const { convexConfigured } = useAppConfig();
+  return (
+    <>
+      <div className="lock-banner mt-5">
+        <p className="font-display text-[16px] text-text-strong">
+          Sign in to explore these tools
+        </p>
+      </div>
+      <div className="mt-8">
+        {convexConfigured ? (
+          <PublicBrowse />
+        ) : (
+          <EmptyState
+            title="Listings need Convex"
+            description="Connect a Convex deployment to load live public tools."
+          />
+        )}
+      </div>
+    </>
   );
 }

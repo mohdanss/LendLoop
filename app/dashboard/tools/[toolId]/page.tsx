@@ -61,20 +61,20 @@ export default function ToolDetailPage() {
 
   return (
     <div className="max-w-3xl">
-      <p className="text-sm font-semibold text-copper">{tool.category}</p>
-      <h1 className="mt-2 font-display text-4xl">{tool.name}</h1>
+      <p className="text-sm font-semibold text-brand-700">{tool.category}</p>
+      <h1 className="mt-2 page-title">{tool.name}</h1>
       <div className="mt-3 flex flex-wrap gap-2">
         <StatusBadge status={tool.availableToday ? "available" : "on_loan"} />
         {tool.isTrustedLender ? <StatusBadge status="trusted" /> : null}
       </div>
-      <p className="mt-4 text-sm leading-7 text-ink-soft">{tool.description}</p>
+      <p className="mt-4 text-sm leading-7 text-text-muted">{tool.description}</p>
       <p className="mt-2 text-sm">Condition: {tool.condition}</p>
       <p className="mt-1 text-sm">Listed by {tool.ownerDisplayName}</p>
 
       <section className="mt-8">
-        <h2 className="font-display text-2xl">Reserved dates</h2>
+        <h2 className="text-[18px] leading-[26px]">Reserved dates</h2>
         {tool.reservedRanges.length === 0 ? (
-          <p className="mt-2 text-sm text-ink-soft">No approved loans yet.</p>
+          <p className="mt-2 text-sm text-text-muted">No approved loans yet.</p>
         ) : (
           <ul className="mt-2 space-y-1 text-sm">
             {tool.reservedRanges.map((range) => (
@@ -87,12 +87,12 @@ export default function ToolDetailPage() {
       </section>
 
       {tool.isOwnListing ? (
-        <p className="mt-8 text-sm text-ink-soft">
+        <p className="mt-8 text-sm text-text-muted">
           This is your listing. You cannot request your own tool.
         </p>
       ) : (
         <form onSubmit={onSubmit} className="mt-8 max-w-md space-y-4">
-          <h2 className="font-display text-2xl">Request this tool</h2>
+          <h2 className="text-[18px] leading-[26px]">Request this tool</h2>
           <div>
             <Label htmlFor="startDate">Start date</Label>
             <Input
@@ -116,7 +116,7 @@ export default function ToolDetailPage() {
             {pending ? "Sending..." : "Send request"}
           </Button>
           {submitted ? (
-            <p className="text-sm font-semibold text-pine">Request submitted.</p>
+            <p className="text-sm font-semibold text-link">Request submitted.</p>
           ) : null}
         </form>
       )}

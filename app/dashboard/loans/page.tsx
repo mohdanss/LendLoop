@@ -26,8 +26,8 @@ export default function LoansPage() {
 
   return (
     <div>
-      <h1 className="font-display text-4xl">Loans</h1>
-      <p className="mt-2 text-sm text-ink-soft">
+      <h1 className="page-title">Loans</h1>
+      <p className="mt-2 text-sm text-text-muted">
         Approval creates a scheduled loan. Pickup makes it active. The lender
         marks it returned.
       </p>
@@ -46,19 +46,19 @@ export default function LoansPage() {
               return (
                 <article
                   key={loan._id}
-                  className="rounded-[16px] border border-line bg-paper-raised p-5"
+                  className="card p-5"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <h2 className="font-display text-2xl">{loan.toolName}</h2>
-                      <p className="text-sm text-ink-soft">
+                      <h2 className="text-[18px] leading-[26px]">{loan.toolName}</h2>
+                      <p className="text-sm text-text-muted">
                         {loan.borrowerName} borrowed from {loan.lenderName}
                       </p>
-                      <p className="text-sm text-ink-soft">
+                      <p className="text-sm text-text-muted">
                         {formatIsoDate(loan.startDate)} – {formatIsoDate(loan.endDate)}
                       </p>
                       {loan.returnedAt ? (
-                        <p className="text-sm text-ink-soft">
+                        <p className="text-sm text-text-muted">
                           Returned {formatTimestamp(loan.returnedAt)}
                         </p>
                       ) : null}
@@ -92,7 +92,7 @@ export default function LoansPage() {
                       </Button>
                     </div>
                   ) : null}
-                  <div className="mt-4 border-t border-line pt-4">
+                  <div className="mt-4 border-t border-border pt-4">
                     <LoanAutomation loanId={loan._id} />
                   </div>
                 </article>

@@ -55,6 +55,21 @@ export const listPublic = query({
   },
 });
 
+export const getPublic = query({
+  args: { toolId: v.id("tools") },
+  handler: async (ctx, args) => {
+    const tool = await ctx.db.get(args.toolId);
+    if (!tool || tool.listingStatus !== "active") {
+      return null;
+    }
+    return {
+      _id: tool._id,
+      name: tool.name,
+      category: tool.category,
+    };
+  },
+});
+
 export const listPublicPreview = query({
   args: {},
   handler: async (ctx) => {

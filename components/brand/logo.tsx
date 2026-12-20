@@ -1,15 +1,22 @@
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 
-export function Logo({ href = "/" }: { href?: string }) {
+export function Logo({
+  href = "/",
+  onDark = false,
+}: {
+  href?: string;
+  onDark?: boolean;
+}) {
   return (
-    <Link href={href} className="inline-flex items-center gap-2 text-ink">
-      <span
-        aria-hidden="true"
-        className="grid h-8 w-8 place-items-center rounded-[8px] bg-pine text-sm font-bold text-white"
-      >
-        Ll
+    <Link
+      href={href}
+      className={cn("brand-lockup", onDark && "brand-lockup-on-dark")}
+    >
+      <span aria-hidden="true" className="brand-mark">
+        <span className="brand-mark-core" />
       </span>
-      <span className="font-display text-xl tracking-tight">LendLoop</span>
+      <span className="brand-word">LendLoop</span>
     </Link>
   );
 }

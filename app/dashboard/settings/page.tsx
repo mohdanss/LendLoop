@@ -20,10 +20,10 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-lg">
-      <h1 className="font-display text-4xl">Account settings</h1>
-      <p className="mt-2 text-sm text-ink-soft">{me.email}</p>
+      <h1 className="page-title">Account settings</h1>
+      <p className="mt-2 text-sm text-text-muted">{me.email}</p>
       <form
-        className="mt-6 space-y-4"
+        className="card mt-6 space-y-4 p-5"
         onSubmit={async (event) => {
           event.preventDefault();
           try {

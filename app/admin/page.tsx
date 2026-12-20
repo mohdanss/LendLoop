@@ -25,19 +25,19 @@ export default function AdminHomePage() {
 
   return (
     <div>
-      <h1 className="font-display text-4xl">Admin</h1>
+      <h1 className="page-title">Admin</h1>
       <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {cards.map(([label, value]) => (
           <div
             key={label}
-            className="rounded-[16px] border border-line bg-paper-raised p-4"
+            className="card p-4"
           >
-            <p className="text-sm text-ink-soft">{label}</p>
-            <p className="mt-2 font-display text-3xl">{value}</p>
+            <p className="text-sm text-text-muted">{label}</p>
+            <p className="stat mt-2"><span className="v">{value}</span></p>
           </div>
         ))}
       </div>
-      <div className="mt-8 flex flex-wrap gap-3 text-sm font-semibold text-pine">
+      <div className="mt-8 flex flex-wrap gap-3 text-sm font-semibold text-link">
         <Link href="/admin/loans">All loans</Link>
         <Link href="/admin/tools">Tool listings</Link>
         <Link href="/admin/lenders">Trusted lenders</Link>
