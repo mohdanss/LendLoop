@@ -30,8 +30,9 @@ n8n reads secrets from environment variables, not from the workflow JSON:
 - `CONVEX_SITE_URL` is the Convex HTTP actions origin, usually `https://<deployment>.convex.site`.
 - `NOTIFICATION_PROVIDER=log` uses the labeled mock adapter.
 - Set `NOTIFICATION_PROVIDER=resend`, `RESEND_API_KEY`, and `NOTIFICATION_FROM_EMAIL` to send real email.
+- `OVERDUE_MAX_PAGES` bounds the overdue reminder page loop (default 40).
 
-`N8N_BLOCK_ENV_ACCESS_IN_NODE` must stay `false` so Code nodes can read these values.
+`N8N_BLOCK_ENV_ACCESS_IN_NODE` must stay `false` so Code nodes can read these values. `NODE_FUNCTION_ALLOW_BUILTIN=crypto` must stay set so Code nodes can create HMAC signatures.
 
 ## Signature format
 
@@ -63,7 +64,7 @@ Convex decides which loans are eligible. Defaults:
 - Further reminders wait `REMINDER_INTERVAL_DAYS` (default 3).
 - A loan receives at most `MAX_REMINDERS_PER_LOAN` reminders (default 4).
 
-The current workflow processes the first page of eligible loans. Increase the limit or add a loop in n8n if a deployment regularly exceeds 25 overdue loans.
+The overdue workflow requests pages of 25 loans and follows `nextCursor` until it is exhausted. An empty eligible page still continues when more overdue loans remain. The loop stops after `OVERDUE_MAX_PAGES` or if a cursor does not advance, writes that failure to Convex, and then fails the execution so it stays visible.
 
 ## Failure handling
 

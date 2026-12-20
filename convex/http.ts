@@ -61,6 +61,9 @@ http.route({
       cursor: body.cursor ?? undefined,
       limit: body.limit,
     });
+    if ("error" in result && result.error) {
+      return json(result, 400);
+    }
     return json(result);
   }),
 });

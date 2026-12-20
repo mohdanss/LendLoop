@@ -2,6 +2,7 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api, internal } from "../../convex/_generated/api";
 import schema from "../../convex/schema";
+import { utcToday } from "../../lib/domain/dates";
 
 const modules = import.meta.glob("../../convex/**/*.{ts,js}");
 
@@ -248,5 +249,199 @@ describe("security and business rules", () => {
     });
     expect(first.duplicate).toBe(false);
     expect(second.duplicate).toBe(true);
+  });
+
+  it("paginates overdue loans until nextCursor is exhausted", async () => {
+    const t = convexTest(schema, modules);
+    const { alice, bob } = await seedUsers(t);
+    const loanIds = await t.run(async (ctx) => {
+      const users = await ctx.db.query("users").collect();
+      const lender = users.find((user) => user.clerkUserId === "user_alice")!;
+      const borrower = users.find((user) => user.clerkUserId === "user_bob")!;
+      const now = Date.now();
+      const ids = [];
+      for (let index = 0; index < 27; index += 1) {
+        const toolId = await ctx.db.insert("tools", {
+          ownerId: lender._id,
+          name: `Tool ${index + 1}`,
+          category: "Hand tools",
+          condition: "Good",
+          description: "Seeded overdue loan tool.",
+          listingStatus: "active",
+          createdAt: now,
+          updatedAt: now,
+        });
+        const requestId = await ctx.db.insert("borrowRequests", {
+          toolId,
+          borrowerId: borrower._id,
+          lenderId: lender._id,
+          startDate: "2020-01-01",
+          endDate: "2020-01-02",
+          status: "approved",
+          createdAt: now,
+          updatedAt: now,
+          respondedAt: now,
+        });
+        ids.push(
+          await ctx.db.insert("loans", {
+            toolId,
+            requestId,
+            borrowerId: borrower._id,
+            lenderId: lender._id,
+            startDate: "2020-01-01",
+            endDate: "2020-01-02",
+            status: "active",
+            approvedAt: now,
+            activatedAt: now,
+            createdAt: now,
+            updatedAt: now,
+          }),
+        );
+      }
+      const returnedToolId = await ctx.db.insert("tools", {
+        ownerId: lender._id,
+        name: "Returned drill",
+        category: "Power tools",
+        condition: "Good",
+        description: "Already returned and should not be reminded.",
+        listingStatus: "active",
+        createdAt: now,
+        updatedAt: now,
+      });
+      const returnedRequestId = await ctx.db.insert("borrowRequests", {
+        toolId: returnedToolId,
+        borrowerId: borrower._id,
+        lenderId: lender._id,
+        startDate: "2020-01-01",
+        endDate: "2020-01-02",
+        status: "approved",
+        createdAt: now,
+        updatedAt: now,
+        respondedAt: now,
+      });
+      await ctx.db.insert("loans", {
+        toolId: returnedToolId,
+        requestId: returnedRequestId,
+        borrowerId: borrower._id,
+        lenderId: lender._id,
+        startDate: "2020-01-01",
+        endDate: "2020-01-02",
+        status: "returned",
+        approvedAt: now,
+        activatedAt: now,
+        returnedAt: now,
+        createdAt: now,
+        updatedAt: now,
+      });
+      return ids;
+    });
+    void alice;
+    void bob;
+
+    const collected: string[] = [];
+    let cursor: string | undefined;
+    let pages = 0;
+    for (;;) {
+      const page = await t.query(internal.reminders.listEligibleOverdue, {
+        cursor,
+        limit: 25,
+      });
+      pages += 1;
+      collected.push(...page.loans.map((loan) => loan.loanId));
+      if (!page.nextCursor) {
+        break;
+      }
+      cursor = page.nextCursor;
+    }
+
+    expect(pages).toBe(2);
+    expect(collected).toHaveLength(27);
+    expect(new Set(collected).size).toBe(27);
+    expect(collected.sort()).toEqual([...loanIds].map(String).sort());
+
+    const unknown = await t.query(internal.reminders.listEligibleOverdue, {
+      cursor: "not-a-loan",
+      limit: 25,
+    });
+    expect(unknown).toMatchObject({
+      loans: [],
+      nextCursor: null,
+      error: "unknown_cursor",
+    });
+  });
+
+  it("keeps nextCursor when a page has no currently eligible reminders", async () => {
+    const t = convexTest(schema, modules);
+    await seedUsers(t);
+    const { firstPageLoanIds } = await t.run(async (ctx) => {
+      const users = await ctx.db.query("users").collect();
+      const lender = users.find((user) => user.clerkUserId === "user_alice")!;
+      const borrower = users.find((user) => user.clerkUserId === "user_bob")!;
+      const now = Date.now();
+      const ids = [];
+      for (let index = 0; index < 3; index += 1) {
+        const toolId = await ctx.db.insert("tools", {
+          ownerId: lender._id,
+          name: `Paged tool ${index + 1}`,
+          category: "Hand tools",
+          condition: "Good",
+          description: "Seeded overdue loan tool.",
+          listingStatus: "active",
+          createdAt: now,
+          updatedAt: now,
+        });
+        const requestId = await ctx.db.insert("borrowRequests", {
+          toolId,
+          borrowerId: borrower._id,
+          lenderId: lender._id,
+          startDate: "2020-01-01",
+          endDate: `2020-01-0${index + 2}`,
+          status: "approved",
+          createdAt: now,
+          updatedAt: now,
+          respondedAt: now,
+        });
+        ids.push(
+          await ctx.db.insert("loans", {
+            toolId,
+            requestId,
+            borrowerId: borrower._id,
+            lenderId: lender._id,
+            startDate: "2020-01-01",
+            endDate: `2020-01-0${index + 2}`,
+            status: "active",
+            approvedAt: now,
+            activatedAt: now,
+            createdAt: now,
+            updatedAt: now,
+          }),
+        );
+      }
+      return { firstPageLoanIds: ids.slice(0, 2) };
+    });
+
+    const today = utcToday();
+    for (const loanId of firstPageLoanIds) {
+      await t.mutation(internal.reminders.recordReminderOutcome, {
+        loanId,
+        reminderType: "overdue",
+        scheduledDate: today,
+        idempotencyKey: `overdue:${loanId}:${today}`,
+        status: "mock_logged",
+      });
+    }
+
+    const first = await t.query(internal.reminders.listEligibleOverdue, {
+      limit: 2,
+    });
+    expect(first.loans).toHaveLength(0);
+    expect(first.nextCursor).toBeTruthy();
+
+    const second = await t.query(internal.reminders.listEligibleOverdue, {
+      cursor: first.nextCursor ?? undefined,
+      limit: 2,
+    });
+    expect(second.loans).toHaveLength(1);
+    expect(second.nextCursor).toBeNull();
   });
 });

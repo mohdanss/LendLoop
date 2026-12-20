@@ -106,6 +106,7 @@ npm test
 | `NOTIFICATION_PROVIDER` | n8n | `log` or `resend` |
 | `RESEND_API_KEY` | n8n | Optional email provider key |
 | `NOTIFICATION_FROM_EMAIL` | n8n | From address for real email |
+| `OVERDUE_MAX_PAGES` | n8n | Maximum overdue reminder pages per run (default 40) |
 
 Public variables are safe for the browser. Secrets stay in server or n8n environment files. `.env.example` contains placeholders only.
 
@@ -159,7 +160,7 @@ Convex writes an outbox event, signs a minimal payload, and POSTs it to n8n. n8n
 
 ### Overdue reminders
 
-A daily n8n schedule calls a protected Convex endpoint, processes eligible loans, sends reminders, and writes outcomes back with idempotency keys.
+A daily n8n schedule calls a protected Convex endpoint, pages through eligible overdue loans with `cursor` and `nextCursor`, sends reminders, and writes outcomes back with idempotency keys. The loop is bounded by `OVERDUE_MAX_PAGES`. If that bound is hit or a cursor does not advance, the workflow records the failure and stops.
 
 ### Error handling
 
@@ -167,7 +168,7 @@ The error workflow records a short failure summary without secrets. Failed Conve
 
 ## Testing
 
-`npm test` covers date rules, HMAC verification, listing validation, Convex authorization, loan lifecycle, trusted lenders, and reminder idempotency.
+`npm test` covers date rules, HMAC verification, listing validation, Convex authorization, loan lifecycle, trusted lenders, reminder idempotency, and overdue reminder pagination.
 
 These checks do **not** require Clerk, Convex Cloud, or email credentials. Live Clerk sign-in, live Convex subscriptions, n8n execution, and real email delivery need the credentials in `.env.example`.
 

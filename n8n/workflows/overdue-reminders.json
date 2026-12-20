@@ -16,17 +16,36 @@
       "name": "Daily schedule",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [0, 300]
+      "position": [
+        0,
+        300
+      ]
     },
     {
       "parameters": {
-        "jsCode": "const crypto = require('crypto');\nconst cursor = $json.cursor || null;\nconst body = JSON.stringify({ cursor, limit: 25 });\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst eventId = `overdue-scan-${timestamp}-${cursor || 'start'}`;\nconst secret = $env.N8N_WRITEBACK_SECRET;\nif (!secret || !$env.CONVEX_SITE_URL) {\n  throw new Error('Convex reminder endpoint is not configured');\n}\nconst signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${eventId}.${body}`).digest('hex');\nreturn [{\n  json: {\n    url: `${$env.CONVEX_SITE_URL}/integrations/n8n/overdue-loans`,\n    body,\n    headers: {\n      'content-type': 'application/json',\n      'x-lendloop-timestamp': timestamp,\n      'x-lendloop-event-id': eventId,\n      'x-lendloop-signature': `v1=${signature}`\n    }\n  }\n}];"
+        "jsCode": "const maxPages = Number($env.OVERDUE_MAX_PAGES || 40);\nreturn [{ json: { cursor: null, page: 0, maxPages: Number.isFinite(maxPages) && maxPages > 0 ? maxPages : 40 } }];"
+      },
+      "id": "init-pagination",
+      "name": "Init pagination",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst cursor = $json.cursor || null;\nconst page = Number($json.page || 0);\nconst maxPages = Number($json.maxPages || $env.OVERDUE_MAX_PAGES || 40);\nconst body = JSON.stringify({ cursor, limit: 25 });\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst eventId = `overdue-scan-${timestamp}-${cursor || 'start'}-p${page}`;\nconst secret = $env.N8N_WRITEBACK_SECRET;\nif (!secret || !$env.CONVEX_SITE_URL) {\n  throw new Error('Convex reminder endpoint is not configured');\n}\nconst signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${eventId}.${body}`).digest('hex');\nreturn [{\n  json: {\n    cursor,\n    page,\n    maxPages,\n    url: `${$env.CONVEX_SITE_URL}/integrations/n8n/overdue-loans`,\n    body,\n    headers: {\n      'content-type': 'application/json',\n      'x-lendloop-timestamp': timestamp,\n      'x-lendloop-event-id': eventId,\n      'x-lendloop-signature': `v1=${signature}`\n    }\n  }\n}];"
       },
       "id": "sign-overdue-request",
       "name": "Sign overdue request",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [240, 300]
+      "position": [
+        440,
+        300
+      ]
     },
     {
       "parameters": {
@@ -35,76 +54,108 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "content-type", "value": "={{ $json.headers['content-type'] }}" },
-            { "name": "x-lendloop-timestamp", "value": "={{ $json.headers['x-lendloop-timestamp'] }}" },
-            { "name": "x-lendloop-event-id", "value": "={{ $json.headers['x-lendloop-event-id'] }}" },
-            { "name": "x-lendloop-signature", "value": "={{ $json.headers['x-lendloop-signature'] }}" }
+            {
+              "name": "content-type",
+              "value": "={{ $json.headers['content-type'] }}"
+            },
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.headers['x-lendloop-timestamp'] }}"
+            },
+            {
+              "name": "x-lendloop-event-id",
+              "value": "={{ $json.headers['x-lendloop-event-id'] }}"
+            },
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.headers['x-lendloop-signature'] }}"
+            }
           ]
         },
         "sendBody": true,
         "contentType": "raw",
         "rawContentType": "application/json",
         "body": "={{ $json.body }}",
-        "options": { "timeout": 15000 }
+        "options": {
+          "timeout": 15000
+        }
       },
       "id": "fetch-overdue",
       "name": "Fetch overdue loans",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [480, 300],
+      "position": [
+        660,
+        300
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 2000
     },
     {
       "parameters": {
-        "jsCode": "const loans = $json.loans || [];\nif (!loans.length) {\n  return [{ json: { empty: true, nextCursor: $json.nextCursor || null } }];\n}\nreturn loans.map((loan) => ({ json: { ...loan, empty: false, nextCursor: $json.nextCursor || null } }));"
+        "jsCode": "const response = $input.first().json;\nif (response.error) {\n  throw new Error(`Overdue reminder page failed: ${response.error}`);\n}\nconst loans = response.loans || [];\nconst nextCursor = response.nextCursor || null;\nif (!loans.length) {\n  return [{ json: { empty: true, nextCursor } }];\n}\nreturn loans.map((loan) => ({ json: { ...loan, empty: false, nextCursor } }));",
+        "mode": "runOnceForAllItems"
       },
-      "id": "split-loans",
-      "name": "Split loans",
+      "id": "evaluate-page",
+      "name": "Evaluate page",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [720, 300]
-    },
-    {
-      "parameters": {
-        "jsCode": "if ($json.empty) {\n  return [{ json: { skipped: true, status: 'skipped', reason: 'no_eligible_loans' } }];\n}\nconst provider = ($env.NOTIFICATION_PROVIDER || 'log').toLowerCase();\nconst apiKey = $env.RESEND_API_KEY;\nconst from = $env.NOTIFICATION_FROM_EMAIL;\nconst subject = `Reminder: ${$json.toolName} is overdue`;\nconst text = `Please return ${$json.toolName}. The loan ended on ${$json.endDate}.`;\ntry {\n  if (provider === 'resend' && apiKey && from && $json.borrowerEmail) {\n    const response = await fetch('https://api.resend.com/emails', {\n      method: 'POST',\n      headers: {\n        Authorization: `Bearer ${apiKey}`,\n        'Content-Type': 'application/json'\n      },\n      body: JSON.stringify({ from, to: [$json.borrowerEmail], subject, text })\n    });\n    if (!response.ok) {\n      throw new Error(`Email provider failed with ${response.status}`);\n    }\n    return [{ json: { ...$json, status: 'sent', adapter: 'resend' } }];\n  }\n  console.log(JSON.stringify({ adapter: 'log', mock: true, loanId: $json.loanId, subject }));\n  return [{ json: { ...$json, status: 'mock_logged', adapter: 'log' } }];\n} catch (error) {\n  return [{ json: { ...$json, status: 'failed', errorSummary: 'Reminder delivery failed' } }];\n}"
-      },
-      "id": "send-reminder",
-      "name": "Send reminder",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [960, 300],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000
-    },
-    {
-      "parameters": {
-        "jsCode": "if ($json.skipped) {\n  return [{ json: $json }];\n}\nconst crypto = require('crypto');\nconst body = JSON.stringify({\n  loanId: $json.loanId,\n  reminderType: $json.reminderType,\n  scheduledDate: $json.scheduledDate,\n  idempotencyKey: $json.idempotencyKey,\n  status: $json.status,\n  errorSummary: $json.errorSummary || undefined\n});\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst eventId = `reminder-${$json.idempotencyKey}`;\nconst secret = $env.N8N_WRITEBACK_SECRET;\nconst signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${eventId}.${body}`).digest('hex');\nreturn [{\n  json: {\n    skipWrite: false,\n    url: `${$env.CONVEX_SITE_URL}/integrations/n8n/reminders/writeback`,\n    body,\n    headers: {\n      'content-type': 'application/json',\n      'x-lendloop-timestamp': timestamp,\n      'x-lendloop-event-id': eventId,\n      'x-lendloop-signature': `v1=${signature}`\n    }\n  }\n}];"
-      },
-      "id": "sign-reminder-writeback",
-      "name": "Sign reminder write-back",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [1200, 300]
+      "position": [
+        880,
+        300
+      ]
     },
     {
       "parameters": {
         "conditions": {
           "boolean": [
             {
-              "value1": "={{ $json.skipped }}",
+              "value1": "={{ $json.empty }}",
               "value2": true
             }
           ]
         }
       },
-      "id": "skip-empty",
-      "name": "Skip empty?",
+      "id": "empty-page",
+      "name": "Empty page?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 1,
-      "position": [1440, 300]
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const provider = ($env.NOTIFICATION_PROVIDER || 'log').toLowerCase();\nconst apiKey = $env.RESEND_API_KEY;\nconst from = $env.NOTIFICATION_FROM_EMAIL;\nconst results = [];\nfor (const item of $input.all()) {\n  const loan = item.json;\n  const subject = `Reminder: ${loan.toolName} is overdue`;\n  const text = `Please return ${loan.toolName}. The loan ended on ${loan.endDate}.`;\n  try {\n    if (provider === 'resend' && apiKey && from && loan.borrowerEmail) {\n      const response = await fetch('https://api.resend.com/emails', {\n        method: 'POST',\n        headers: {\n          Authorization: `Bearer ${apiKey}`,\n          'Content-Type': 'application/json'\n        },\n        body: JSON.stringify({ from, to: [loan.borrowerEmail], subject, text })\n      });\n      if (!response.ok) {\n        throw new Error(`Email provider failed with ${response.status}`);\n      }\n      results.push({ json: { ...loan, status: 'sent', adapter: 'resend' } });\n      continue;\n    }\n    console.log(JSON.stringify({ adapter: 'log', mock: true, loanId: loan.loanId, subject }));\n    results.push({ json: { ...loan, status: 'mock_logged', adapter: 'log' } });\n  } catch (error) {\n    results.push({ json: { ...loan, status: 'failed', errorSummary: 'Reminder delivery failed' } });\n  }\n}\nreturn results;",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "send-reminder",
+      "name": "Send reminder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst secret = $env.N8N_WRITEBACK_SECRET;\nreturn $input.all().map((item) => {\n  const loan = item.json;\n  const body = JSON.stringify({\n    loanId: loan.loanId,\n    reminderType: loan.reminderType,\n    scheduledDate: loan.scheduledDate,\n    idempotencyKey: loan.idempotencyKey,\n    status: loan.status,\n    errorSummary: loan.errorSummary || undefined\n  });\n  const timestamp = String(Math.floor(Date.now() / 1000));\n  const eventId = `reminder-${loan.idempotencyKey}`;\n  const signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${eventId}.${body}`).digest('hex');\n  return {\n    json: {\n      url: `${$env.CONVEX_SITE_URL}/integrations/n8n/reminders/writeback`,\n      body,\n      headers: {\n        'content-type': 'application/json',\n        'x-lendloop-timestamp': timestamp,\n        'x-lendloop-event-id': eventId,\n        'x-lendloop-signature': `v1=${signature}`\n      }\n    }\n  };\n});",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "sign-reminder-writeback",
+      "name": "Sign reminder write-back",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        200
+      ]
     },
     {
       "parameters": {
@@ -113,65 +164,360 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "content-type", "value": "={{ $json.headers['content-type'] }}" },
-            { "name": "x-lendloop-timestamp", "value": "={{ $json.headers['x-lendloop-timestamp'] }}" },
-            { "name": "x-lendloop-event-id", "value": "={{ $json.headers['x-lendloop-event-id'] }}" },
-            { "name": "x-lendloop-signature", "value": "={{ $json.headers['x-lendloop-signature'] }}" }
+            {
+              "name": "content-type",
+              "value": "={{ $json.headers['content-type'] }}"
+            },
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.headers['x-lendloop-timestamp'] }}"
+            },
+            {
+              "name": "x-lendloop-event-id",
+              "value": "={{ $json.headers['x-lendloop-event-id'] }}"
+            },
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.headers['x-lendloop-signature'] }}"
+            }
           ]
         },
         "sendBody": true,
         "contentType": "raw",
         "rawContentType": "application/json",
         "body": "={{ $json.body }}",
-        "options": { "timeout": 15000 }
+        "options": {
+          "timeout": 15000
+        }
       },
       "id": "write-reminder",
       "name": "Write reminder outcome",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1680, 400],
+      "position": [
+        1760,
+        200
+      ],
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 2000
+      "waitBetweenTries": 2000,
+      "continueOnFail": true
     },
     {
       "parameters": {
-        "jsCode": "return [{ json: { ok: true, processed: $input.all().length } }];"
+        "jsCode": "const signed = $('Sign overdue request').first().json;\nconst fetched = $('Fetch overdue loans').first().json;\nconst requestedCursor = signed.cursor || null;\nconst nextCursor = fetched.nextCursor || null;\nconst pagesFetched = Number(signed.page || 0) + 1;\nconst maxPages = Number(signed.maxPages || $env.OVERDUE_MAX_PAGES || 40);\nif (fetched.error === 'unknown_cursor') {\n  return [{ json: { done: true, failed: true, reason: 'unknown_cursor', message: 'Overdue reminder pagination received an unknown cursor', pagesFetched, maxPages } }];\n}\nif (!nextCursor) {\n  return [{ json: { done: true, failed: false, cursor: null, page: pagesFetched, pagesFetched, maxPages } }];\n}\nif (nextCursor === requestedCursor) {\n  return [{ json: { done: true, failed: true, reason: 'stuck_cursor', message: 'Overdue reminder pagination cursor did not advance', pagesFetched, maxPages, nextCursor } }];\n}\nif (pagesFetched >= maxPages) {\n  return [{ json: { done: true, failed: true, reason: 'page_bound', message: `Overdue reminder pagination stopped after ${maxPages} pages`, pagesFetched, maxPages, nextCursor } }];\n}\nreturn [{ json: { done: false, failed: false, cursor: nextCursor, page: pagesFetched, pagesFetched, maxPages } }];",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "advance-page",
+      "name": "Advance page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.done }}",
+              "value2": false
+            }
+          ]
+        }
+      },
+      "id": "more-pages",
+      "name": "More pages?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        2200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.failed }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "pagination-failed",
+      "name": "Pagination failed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        2420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst message = $json.message || 'Overdue reminder pagination failed';\nconsole.log(JSON.stringify({ paginationFailure: true, reason: $json.reason, message, pagesFetched: $json.pagesFetched, maxPages: $json.maxPages }));\nconst secret = $env.N8N_WRITEBACK_SECRET;\nif (!secret || !$env.CONVEX_SITE_URL) {\n  throw new Error(message);\n}\nconst body = JSON.stringify({\n  eventId: null,\n  errorSummary: message,\n  executionId: $execution.id || null\n});\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst eventId = `overdue-pagination-${$json.reason || 'failed'}-${timestamp}`;\nconst signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${eventId}.${body}`).digest('hex');\nreturn [{\n  json: {\n    message,\n    url: `${$env.CONVEX_SITE_URL}/integrations/n8n/errors`,\n    body,\n    headers: {\n      'content-type': 'application/json',\n      'x-lendloop-timestamp': timestamp,\n      'x-lendloop-event-id': eventId,\n      'x-lendloop-signature': `v1=${signature}`\n    }\n  }\n}];"
+      },
+      "id": "record-pagination-failure",
+      "name": "Record pagination failure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "={{ $json.headers['content-type'] }}"
+            },
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.headers['x-lendloop-timestamp'] }}"
+            },
+            {
+              "name": "x-lendloop-event-id",
+              "value": "={{ $json.headers['x-lendloop-event-id'] }}"
+            },
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.headers['x-lendloop-signature'] }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "write-pagination-failure",
+      "name": "Write pagination failure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2860,
+        420
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const failure = $('Record pagination failure').first().json;\nthrow new Error(failure.message || 'Overdue reminder pagination failed');"
+      },
+      "id": "throw-pagination-failure",
+      "name": "Throw pagination failure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { ok: true, pagesFetched: $json.pagesFetched || $json.page || 0 } }];"
       },
       "id": "finish",
       "name": "Finish",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1920, 300]
+      "position": [
+        2640,
+        200
+      ]
     }
   ],
   "connections": {
     "Daily schedule": {
-      "main": [[{ "node": "Sign overdue request", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Init pagination",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Init pagination": {
+      "main": [
+        [
+          {
+            "node": "Sign overdue request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Sign overdue request": {
-      "main": [[{ "node": "Fetch overdue loans", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Fetch overdue loans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Fetch overdue loans": {
-      "main": [[{ "node": "Split loans", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Evaluate page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
-    "Split loans": {
-      "main": [[{ "node": "Send reminder", "type": "main", "index": 0 }]]
+    "Evaluate page": {
+      "main": [
+        [
+          {
+            "node": "Empty page?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Empty page?": {
+      "main": [
+        [
+          {
+            "node": "Advance page",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Send reminder": {
-      "main": [[{ "node": "Sign reminder write-back", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Sign reminder write-back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Sign reminder write-back": {
-      "main": [[{ "node": "Skip empty?", "type": "main", "index": 0 }]]
-    },
-    "Skip empty?": {
       "main": [
-        [{ "node": "Finish", "type": "main", "index": 0 }],
-        [{ "node": "Write reminder outcome", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Write reminder outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "Write reminder outcome": {
-      "main": [[{ "node": "Finish", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Advance page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Advance page": {
+      "main": [
+        [
+          {
+            "node": "More pages?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "More pages?": {
+      "main": [
+        [
+          {
+            "node": "Sign overdue request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Pagination failed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pagination failed?": {
+      "main": [
+        [
+          {
+            "node": "Record pagination failure",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Finish",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record pagination failure": {
+      "main": [
+        [
+          {
+            "node": "Write pagination failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write pagination failure": {
+      "main": [
+        [
+          {
+            "node": "Throw pagination failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,

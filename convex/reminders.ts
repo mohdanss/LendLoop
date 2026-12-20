@@ -44,10 +44,20 @@ export const listEligibleOverdue = internalQuery({
       a.endDate === b.endDate ? a._id.localeCompare(b._id) : a.endDate < b.endDate ? -1 : 1,
     );
 
-    const startIndex = args.cursor
-      ? overdue.findIndex((loan) => loan._id === args.cursor) + 1
-      : 0;
-    const slice = overdue.slice(Math.max(startIndex, 0), Math.max(startIndex, 0) + limit);
+    let startIndex = 0;
+    if (args.cursor) {
+      const cursorIndex = overdue.findIndex((loan) => loan._id === args.cursor);
+      if (cursorIndex === -1) {
+        return {
+          loans: [],
+          nextCursor: null,
+          error: "unknown_cursor",
+          policy: { intervalDays, maxReminders, today },
+        };
+      }
+      startIndex = cursorIndex + 1;
+    }
+    const slice = overdue.slice(startIndex, startIndex + limit);
     const page = [];
 
     for (const loan of slice) {
@@ -97,9 +107,7 @@ export const listEligibleOverdue = internalQuery({
     }
 
     const nextCursor =
-      Math.max(startIndex, 0) + limit < overdue.length
-        ? slice[slice.length - 1]?._id
-        : null;
+      startIndex + limit < overdue.length ? slice[slice.length - 1]?._id ?? null : null;
 
     return {
       loans: page,
