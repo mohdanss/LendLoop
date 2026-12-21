@@ -68,7 +68,7 @@ cp .env.n8n.example .env.n8n
 
 ### 2. Clerk
 1. Create a Clerk application; copy the publishable and secret keys into `.env.local`.
-2. In Clerk, activate the **Convex** integration and copy the *Frontend API URL* (your JWT issuer).
+2. In Clerk, activate the **Convex** integration and copy the *Frontend API URL* (your JWT issuer). Make sure the token includes the `email` and `name` claims (Clerk → JWT templates → `convex`); without `email`, a user has no address for notifications.
 
 ### 3. Convex
 ```bash
@@ -97,7 +97,7 @@ Import the three workflows, set **LendLoop Error Handler** as the error workflow
 ```bash
 npm run dev          # http://localhost:3000
 ```
-Use `http://localhost` (a secure context) rather than a LAN IP; Clerk's session cookies need `crypto.subtle`.
+Use `http://localhost` (a secure context) rather than a LAN IP; Clerk's session cookies need `crypto.subtle`. If another app already holds port 3000 on `localhost`, run `PORT=3100 npm run dev` and open `http://localhost:3100`. To load dev assets from another host (e.g. a LAN IP), set `ALLOWED_DEV_ORIGINS` in `.env.local`.
 
 ### Becoming admin
 Add your Clerk user ID to `ADMIN_CLERK_USER_IDS` and sign in. Roles can't be set from the client or edited in-app. Removing an ID revokes admin immediately.

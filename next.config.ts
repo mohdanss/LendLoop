@@ -20,6 +20,11 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Extra hostnames allowed to load dev assets (e.g. a LAN IP when testing from
+  // another device). Comma-separated; unset in normal use.
+  allowedDevOrigins: process.env.ALLOWED_DEV_ORIGINS?.split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
