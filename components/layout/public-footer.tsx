@@ -21,7 +21,6 @@ export function PublicFooter() {
         <div>
           <p className="foot-title">Company</p>
           <Link href="/about" className="flink">About</Link>
-          <Link href="/design-system" className="flink">Design system</Link>
         </div>
         <div>
           <p className="foot-title">Legal</p>

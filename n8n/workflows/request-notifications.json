@@ -5,7 +5,7 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "lendloop-request-notifications",
-        "responseMode": "lastNode",
+        "responseMode": "responseNode",
         "options": {
           "rawBody": true
         }
@@ -14,7 +14,10 @@
       "name": "Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [0, 300],
+      "position": [
+        0,
+        300
+      ],
       "webhookId": "lendloop-request-notifications"
     },
     {
@@ -25,7 +28,10 @@
       "name": "Verify HMAC",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [240, 300]
+      "position": [
+        240,
+        300
+      ]
     },
     {
       "parameters": {
@@ -42,7 +48,10 @@
       "name": "Signature valid?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 1,
-      "position": [480, 300]
+      "position": [
+        480,
+        300
+      ]
     },
     {
       "parameters": {
@@ -52,30 +61,39 @@
       "name": "Identify recipient",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [720, 200]
+      "position": [
+        720,
+        200
+      ]
     },
     {
       "parameters": {
-        "jsCode": "const payload = $json;\nconst provider = ($env.NOTIFICATION_PROVIDER || 'log').toLowerCase();\nconst apiKey = $env.RESEND_API_KEY;\nconst from = $env.NOTIFICATION_FROM_EMAIL;\nif (provider === 'resend' && apiKey && from && payload.recipientEmail) {\n  const response = await fetch('https://api.resend.com/emails', {\n    method: 'POST',\n    headers: {\n      Authorization: `Bearer ${apiKey}`,\n      'Content-Type': 'application/json'\n    },\n    body: JSON.stringify({\n      from,\n      to: [payload.recipientEmail],\n      subject: payload.subject,\n      text: payload.text\n    })\n  });\n  if (!response.ok) {\n    throw new Error(`Email provider failed with ${response.status}`);\n  }\n  return [{ json: { eventId: payload.eventId, status: 'delivered', adapter: 'resend' } }];\n}\nconsole.log(JSON.stringify({\n  adapter: 'log',\n  mock: true,\n  eventId: payload.eventId,\n  eventType: payload.eventType,\n  audience: payload.audience,\n  subject: payload.subject\n}));\nreturn [{ json: { eventId: payload.eventId, status: 'mock_logged', adapter: 'log', note: 'Email not sent. Notification was logged because no provider is configured.' } }];"
+        "jsCode": "// At-least-once delivery means Convex (or an attacker replaying a captured\n// request inside the 5 minute signature window) can deliver the same event\n// twice. Remember recent event ids so the user is never emailed twice.\nconst payload = $json;\nconst store = $getWorkflowStaticData('global');\nstore.sent = store.sent || {};\nconst now = Date.now();\nfor (const [id, entry] of Object.entries(store.sent)) {\n  if (now - entry.at > 24 * 60 * 60 * 1000) delete store.sent[id];\n}\nconst prior = store.sent[payload.eventId];\nif (prior) {\n  return [{ json: { eventId: payload.eventId, status: prior.status, adapter: prior.adapter, duplicate: true } }];\n}\n\nconst provider = ($env.NOTIFICATION_PROVIDER || 'log').toLowerCase();\nconst apiKey = $env.RESEND_API_KEY;\nconst from = $env.NOTIFICATION_FROM_EMAIL;\nlet result;\nif (provider === 'resend' && apiKey && from && payload.recipientEmail) {\n  const response = await fetch('https://api.resend.com/emails', {\n    method: 'POST',\n    headers: {\n      Authorization: `Bearer ${apiKey}`,\n      'Content-Type': 'application/json',\n      // Resend de-duplicates on this header, closing the gap between \"email\n      // sent\" and \"event id remembered\" if this node is retried.\n      'Idempotency-Key': payload.eventId\n    },\n    body: JSON.stringify({\n      from,\n      to: [payload.recipientEmail],\n      subject: payload.subject,\n      text: payload.text\n    })\n  });\n  if (!response.ok) {\n    throw new Error(`Email provider failed with ${response.status}`);\n  }\n  result = { status: 'delivered', adapter: 'resend' };\n} else {\n  // Mock adapter: log the fields a real send would use, never the address.\n  console.log(JSON.stringify({\n    adapter: 'log',\n    mock: true,\n    eventId: payload.eventId,\n    eventType: payload.eventType,\n    audience: payload.audience,\n    subject: payload.subject\n  }));\n  result = { status: 'mock_logged', adapter: 'log' };\n}\nstore.sent[payload.eventId] = { status: result.status, adapter: result.adapter, at: now };\nreturn [{ json: { eventId: payload.eventId, ...result } }];"
       },
       "id": "send-notification",
       "name": "Send notification",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [960, 200],
+      "position": [
+        960,
+        200
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 2000
     },
     {
       "parameters": {
-        "jsCode": "const crypto = require('crypto');\nconst result = $json;\nconst body = JSON.stringify({\n  eventId: result.eventId,\n  status: result.status,\n  externalExecutionId: $execution.id\n});\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst eventId = `writeback-${result.eventId}-${Date.now()}`;\nconst secret = $env.N8N_WRITEBACK_SECRET;\nconst signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${eventId}.${body}`).digest('hex');\nreturn [{\n  json: {\n    url: `${$env.CONVEX_SITE_URL}/integrations/n8n/events/writeback`,\n    body,\n    headers: {\n      'content-type': 'application/json',\n      'x-lendloop-timestamp': timestamp,\n      'x-lendloop-event-id': eventId,\n      'x-lendloop-signature': `v1=${signature}`\n    },\n    result\n  }\n}];"
+        "jsCode": "const crypto = require('crypto');\nconst result = $json;\nconst body = JSON.stringify({\n  eventId: result.eventId,\n  status: result.status,\n  externalExecutionId: $execution.id\n});\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst eventId = `writeback-${result.eventId}`;\nconst secret = $env.N8N_WRITEBACK_SECRET;\nconst signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${eventId}.${body}`).digest('hex');\nreturn [{\n  json: {\n    url: `${$env.CONVEX_SITE_URL}/integrations/n8n/events/writeback`,\n    body,\n    headers: {\n      'content-type': 'application/json',\n      'x-lendloop-timestamp': timestamp,\n      'x-lendloop-event-id': eventId,\n      'x-lendloop-signature': `v1=${signature}`\n    },\n    result\n  }\n}];"
       },
       "id": "sign-writeback",
       "name": "Sign write-back",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1200, 200]
+      "position": [
+        1200,
+        200
+      ]
     },
     {
       "parameters": {
@@ -84,10 +102,22 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "content-type", "value": "={{ $json.headers['content-type'] }}" },
-            { "name": "x-lendloop-timestamp", "value": "={{ $json.headers['x-lendloop-timestamp'] }}" },
-            { "name": "x-lendloop-event-id", "value": "={{ $json.headers['x-lendloop-event-id'] }}" },
-            { "name": "x-lendloop-signature", "value": "={{ $json.headers['x-lendloop-signature'] }}" }
+            {
+              "name": "content-type",
+              "value": "={{ $json.headers['content-type'] }}"
+            },
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.headers['x-lendloop-timestamp'] }}"
+            },
+            {
+              "name": "x-lendloop-event-id",
+              "value": "={{ $json.headers['x-lendloop-event-id'] }}"
+            },
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.headers['x-lendloop-signature'] }}"
+            }
           ]
         },
         "sendBody": true,
@@ -102,7 +132,10 @@
       "name": "Write back to Convex",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1440, 200],
+      "position": [
+        1440,
+        200
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 2000
@@ -112,46 +145,168 @@
         "jsCode": "return [{ json: { status: $('Send notification').item.json.status, executionId: $execution.id, eventId: $('Send notification').item.json.eventId } }];"
       },
       "id": "respond-success",
-      "name": "Respond",
+      "name": "Build success response",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1680, 200]
+      "position": [
+        1680,
+        200
+      ]
     },
     {
       "parameters": {
-        "jsCode": "return [{ json: { error: $json.reason || 'unauthorized', eventId: $json.eventId || null } }];"
+        "jsCode": "// Never echo the body or event id back to an unauthenticated caller.\nreturn [{ json: { error: 'unauthorized' } }];"
       },
       "id": "respond-failure",
-      "name": "Reject request",
+      "name": "Build rejection response",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [720, 420]
+      "position": [
+        720,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-200",
+      "name": "Respond 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1920,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { error: $json.error } }}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "respond-401",
+      "name": "Respond 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        420
+      ]
     }
   ],
   "connections": {
     "Webhook": {
-      "main": [[{ "node": "Verify HMAC", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Verify HMAC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Verify HMAC": {
-      "main": [[{ "node": "Signature valid?", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Signature valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Signature valid?": {
       "main": [
-        [{ "node": "Identify recipient", "type": "main", "index": 0 }],
-        [{ "node": "Reject request", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Identify recipient",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build rejection response",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "Identify recipient": {
-      "main": [[{ "node": "Send notification", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Send notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Send notification": {
-      "main": [[{ "node": "Sign write-back", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Sign write-back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Sign write-back": {
-      "main": [[{ "node": "Write back to Convex", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Write back to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Write back to Convex": {
-      "main": [[{ "node": "Respond", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Build success response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build success response": {
+      "main": [
+        [
+          {
+            "node": "Respond 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build rejection response": {
+      "main": [
+        [
+          {
+            "node": "Respond 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,

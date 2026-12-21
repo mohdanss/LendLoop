@@ -3,7 +3,8 @@ services:
     image: n8nio/n8n:1.82.3
     restart: unless-stopped
     ports:
-      - "5678:5678"
+      # Loopback only: the n8n editor must never be reachable from the network.
+      - "127.0.0.1:5678:5678"
     env_file:
       - path: .env.n8n
         required: false
@@ -16,6 +17,12 @@ services:
       N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
       N8N_DIAGNOSTICS_ENABLED: "false"
       N8N_RUNNERS_ENABLED: "true"
+      # Execution data contains recipient emails: keep failures for debugging,
+      # drop successes, and prune everything after 7 days.
+      EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
+      EXECUTIONS_DATA_SAVE_ON_ERROR: all
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168"
       NODE_FUNCTION_ALLOW_BUILTIN: crypto
       OVERDUE_MAX_PAGES: ${OVERDUE_MAX_PAGES:-40}
     volumes:

@@ -54,6 +54,7 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_owner", ["ownerId"])
+    .index("by_owner_and_listingStatus", ["ownerId", "listingStatus"])
     .index("by_category", ["category"])
     .index("by_listingStatus", ["listingStatus"])
     .index("by_listingStatus_and_category", ["listingStatus", "category"]),
@@ -153,4 +154,31 @@ export default defineSchema({
     source: v.string(),
     createdAt: v.number(),
   }).index("by_eventId", ["eventId"]),
+
+  // Append-only record of privileged and state-changing actions. IDs only, no
+  // personal data, so it can be kept longer than the data it describes.
+  auditLogs: defineTable({
+    actorId: v.optional(v.id("users")),
+    actorType: v.union(
+      v.literal("user"),
+      v.literal("admin"),
+      v.literal("system"),
+      v.literal("integration"),
+    ),
+    action: v.string(),
+    targetType: v.string(),
+    targetId: v.optional(v.string()),
+    detail: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_createdAt", ["createdAt"])
+    .index("by_action", ["action"])
+    .index("by_actor", ["actorId"]),
+
+  // Fixed-window counters for per-user abuse limits (see convex/lib/rateLimit.ts).
+  rateLimits: defineTable({
+    key: v.string(),
+    windowStart: v.number(),
+    count: v.number(),
+  }).index("by_key", ["key"]),
 });

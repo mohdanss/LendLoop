@@ -3,7 +3,8 @@ import { v } from "convex/values";
 import { isOverdueLoan, utcToday } from "../lib/domain/dates";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
-import { requireUser } from "./lib/auth";
+import { recordAudit } from "./lib/audit";
+import { hasAdminRole, requireUser } from "./lib/auth";
 import { assertFound, fail } from "./lib/errors";
 import { enqueueAutomationEvent } from "./lib/outbox";
 
@@ -60,7 +61,7 @@ export const confirmPickup = mutation({
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
     const loan = assertFound(await ctx.db.get(args.loanId), "Loan not found.");
-    if (loan.lenderId !== user._id && user.role !== "admin") {
+    if (loan.lenderId !== user._id) {
       fail("Only the lender can confirm pickup.");
     }
     if (loan.status !== "scheduled") {
@@ -72,6 +73,12 @@ export const confirmPickup = mutation({
       activatedAt: now,
       updatedAt: now,
     });
+    await recordAudit(ctx, {
+      actor: { kind: "user", user },
+      action: "loan.picked_up",
+      targetType: "loan",
+      targetId: loan._id,
+    });
   },
 });
 
@@ -80,7 +87,7 @@ export const markReturned = mutation({
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
     const loan = assertFound(await ctx.db.get(args.loanId), "Loan not found.");
-    if (loan.lenderId !== user._id && user.role !== "admin") {
+    if (loan.lenderId !== user._id) {
       fail("Only the lender can mark this tool as returned.");
     }
     if (loan.status !== "scheduled" && loan.status !== "active") {
@@ -97,6 +104,12 @@ export const markReturned = mutation({
       recipientId: loan.borrowerId,
       loanId: loan._id,
       requestId: loan.requestId,
+    });
+    await recordAudit(ctx, {
+      actor: { kind: "user", user },
+      action: "loan.returned",
+      targetType: "loan",
+      targetId: loan._id,
     });
   },
 });
@@ -174,7 +187,7 @@ export const getAuthorized = query({
     if (
       loan.borrowerId !== user._id &&
       loan.lenderId !== user._id &&
-      user.role !== "admin"
+      !hasAdminRole(user)
     ) {
       fail("You cannot view this loan.");
     }

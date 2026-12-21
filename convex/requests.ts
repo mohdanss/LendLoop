@@ -1,10 +1,16 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
-import { isValidBorrowRange, utcToday } from "../lib/domain/dates";
+import {
+  MAX_BOOKING_ADVANCE_DAYS,
+  MAX_PENDING_REQUESTS_PER_USER,
+} from "../lib/domain/constants";
+import { addUtcDays, isValidBorrowRange, utcToday } from "../lib/domain/dates";
 import { borrowRequestSchema } from "../lib/validation/request";
 import { mutation, query } from "./_generated/server";
 import { isRangeAvailable } from "./lib/availability";
-import { requireUser } from "./lib/auth";
+import { recordAudit } from "./lib/audit";
+import { hasAdminRole, requireUser } from "./lib/auth";
+import { enforceRateLimit } from "./lib/rateLimit";
 import { assertFound, fail } from "./lib/errors";
 import { enqueueAutomationEvent } from "./lib/outbox";
 
@@ -22,6 +28,9 @@ export const create = mutation({
     }
     if (parsed.data.startDate < utcToday()) {
       fail("Choose a start date that is today or later.");
+    }
+    if (parsed.data.startDate > addUtcDays(utcToday(), MAX_BOOKING_ADVANCE_DAYS)) {
+      fail("Requests can be made at most a year in advance.");
     }
 
     const tool = assertFound(await ctx.db.get(args.toolId), "Tool not found.");
@@ -48,6 +57,9 @@ export const create = mutation({
         q.eq("borrowerId", borrower._id).eq("status", "pending"),
       )
       .collect();
+    if (existing.length >= MAX_PENDING_REQUESTS_PER_USER) {
+      fail("You have too many pending requests. Wait for replies or cancel some.");
+    }
     const duplicate = existing.find(
       (request) =>
         request.toolId === tool._id &&
@@ -57,6 +69,8 @@ export const create = mutation({
     if (duplicate) {
       fail("You already have a pending request for overlapping dates.");
     }
+
+    await enforceRateLimit(ctx, borrower._id, "request.create");
 
     const now = Date.now();
     const requestId = await ctx.db.insert("borrowRequests", {
@@ -116,7 +130,7 @@ export const approve = mutation({
       await ctx.db.get(args.requestId),
       "Request not found.",
     );
-    if (request.lenderId !== user._id && user.role !== "admin") {
+    if (request.lenderId !== user._id) {
       fail("Only the tool owner can approve this request.");
     }
     if (request.status !== "pending") {
@@ -187,6 +201,13 @@ export const approve = mutation({
       loanId,
     });
 
+    await recordAudit(ctx, {
+      actor: { kind: "user", user },
+      action: "request.approved",
+      targetType: "request",
+      targetId: request._id,
+    });
+
     return loanId;
   },
 });
@@ -199,7 +220,7 @@ export const decline = mutation({
       await ctx.db.get(args.requestId),
       "Request not found.",
     );
-    if (request.lenderId !== user._id && user.role !== "admin") {
+    if (request.lenderId !== user._id) {
       fail("Only the tool owner can decline this request.");
     }
     if (request.status !== "pending") {
@@ -215,6 +236,12 @@ export const decline = mutation({
       eventType: "request.declined",
       recipientId: request.borrowerId,
       requestId: request._id,
+    });
+    await recordAudit(ctx, {
+      actor: { kind: "user", user },
+      action: "request.declined",
+      targetType: "request",
+      targetId: request._id,
     });
   },
 });
@@ -302,7 +329,7 @@ export const getAuthorized = query({
     if (
       request.borrowerId !== user._id &&
       request.lenderId !== user._id &&
-      user.role !== "admin"
+      !hasAdminRole(user)
     ) {
       fail("You cannot view this request.");
     }

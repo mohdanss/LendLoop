@@ -7,17 +7,23 @@
       "name": "Error Trigger",
       "type": "n8n-nodes-base.errorTrigger",
       "typeVersion": 1,
-      "position": [0, 300]
+      "position": [
+        0,
+        300
+      ]
     },
     {
       "parameters": {
-        "jsCode": "const execution = $json.execution || {};\nconst error = $json.trigger || $json;\nconst summary = String(error.error?.message || error.message || 'Workflow failed').slice(0, 180);\nconst eventId = execution.id ? `error-${execution.id}` : `error-${Date.now()}`;\nconsole.log(JSON.stringify({\n  workflow: $json.workflow?.name || 'unknown',\n  executionId: execution.id || null,\n  summary\n}));\nreturn [{\n  json: {\n    eventId: execution.retryOf || null,\n    errorSummary: summary,\n    executionId: execution.id || null,\n    receiptId: eventId\n  }\n}];"
+        "jsCode": "const execution = $json.execution || {};\nconst error = $json.trigger || $json;\nconst summary = String(error.error?.message || error.message || 'Workflow failed').slice(0, 180);\nconst eventId = execution.id ? `error-${execution.id}` : `error-${Date.now()}`;\nconsole.log(JSON.stringify({\n  workflow: $json.workflow?.name || 'unknown',\n  executionId: execution.id || null,\n  summary\n}));\nreturn [{\n  json: {\n    eventId: null,\n    errorSummary: summary,\n    executionId: execution.id || null,\n    receiptId: eventId\n  }\n}];"
       },
       "id": "sanitize-error",
       "name": "Sanitize error",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [240, 300]
+      "position": [
+        240,
+        300
+      ]
     },
     {
       "parameters": {
@@ -27,7 +33,10 @@
       "name": "Sign error write-back",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [480, 300]
+      "position": [
+        480,
+        300
+      ]
     },
     {
       "parameters": {
@@ -36,23 +45,40 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "content-type", "value": "={{ $json.headers['content-type'] }}" },
-            { "name": "x-lendloop-timestamp", "value": "={{ $json.headers['x-lendloop-timestamp'] }}" },
-            { "name": "x-lendloop-event-id", "value": "={{ $json.headers['x-lendloop-event-id'] }}" },
-            { "name": "x-lendloop-signature", "value": "={{ $json.headers['x-lendloop-signature'] }}" }
+            {
+              "name": "content-type",
+              "value": "={{ $json.headers['content-type'] }}"
+            },
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.headers['x-lendloop-timestamp'] }}"
+            },
+            {
+              "name": "x-lendloop-event-id",
+              "value": "={{ $json.headers['x-lendloop-event-id'] }}"
+            },
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.headers['x-lendloop-signature'] }}"
+            }
           ]
         },
         "sendBody": true,
         "contentType": "raw",
         "rawContentType": "application/json",
         "body": "={{ $json.body }}",
-        "options": { "timeout": 15000 }
+        "options": {
+          "timeout": 15000
+        }
       },
       "id": "record-error",
       "name": "Record error in Convex",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [720, 300],
+      "position": [
+        720,
+        300
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 2000
@@ -60,13 +86,37 @@
   ],
   "connections": {
     "Error Trigger": {
-      "main": [[{ "node": "Sanitize error", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Sanitize error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Sanitize error": {
-      "main": [[{ "node": "Sign error write-back", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Sign error write-back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Sign error write-back": {
-      "main": [[{ "node": "Record error in Convex", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Record error in Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,

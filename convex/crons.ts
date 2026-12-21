@@ -17,4 +17,11 @@ crons.interval(
   {},
 );
 
+crons.daily(
+  "purge expired operational data",
+  { hourUTC: 3, minuteUTC: 15 },
+  internal.retention.purgeExpired,
+  {},
+);
+
 export default crons;

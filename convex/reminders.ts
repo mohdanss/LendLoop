@@ -4,7 +4,9 @@ import {
   DEFAULT_REMINDER_INTERVAL_DAYS,
 } from "../lib/domain/constants";
 import { addUtcDays, utcToday } from "../lib/domain/dates";
+import { MAX_ERROR_SUMMARY_LENGTH } from "../lib/domain/constants";
 import { internalMutation, internalQuery } from "./_generated/server";
+import { recordAudit } from "./lib/audit";
 
 function reminderPolicy() {
   const interval = Number(
@@ -95,7 +97,6 @@ export const listEligibleOverdue = internalQuery({
       const tool = await ctx.db.get(loan.toolId);
       page.push({
         loanId: loan._id,
-        borrowerId: loan.borrowerId,
         borrowerEmail: borrower?.email ?? "",
         toolName: tool?.name ?? "Tool",
         endDate: loan.endDate,
@@ -149,11 +150,21 @@ export const recordReminderOutcome = internalMutation({
       return { duplicate: true, reminderId: existing._id };
     }
     const now = Date.now();
+    const errorSummary = args.errorSummary?.slice(0, MAX_ERROR_SUMMARY_LENGTH);
+    if (args.status === "failed") {
+      await recordAudit(ctx, {
+        actor: { kind: "integration" },
+        action: "reminder.failed",
+        targetType: "loan",
+        targetId: args.loanId,
+        detail: errorSummary,
+      });
+    }
     if (existing) {
       await ctx.db.patch(existing._id, {
         status: args.status,
         sentAt: args.status === "failed" ? undefined : now,
-        errorSummary: args.errorSummary,
+        errorSummary,
       });
       return { duplicate: false, reminderId: existing._id };
     }
@@ -165,7 +176,7 @@ export const recordReminderOutcome = internalMutation({
       status: args.status,
       sentAt: args.status === "failed" ? undefined : now,
       createdAt: now,
-      errorSummary: args.errorSummary,
+      errorSummary,
     });
     return { duplicate: false, reminderId };
   },

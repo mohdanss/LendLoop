@@ -9,10 +9,37 @@ import {
   mutation,
   query,
 } from "./_generated/server";
-import { getCurrentUser, requireAdmin, requireUser } from "./lib/auth";
+import { MAX_ERROR_SUMMARY_LENGTH } from "../lib/domain/constants";
+import { recordAudit } from "./lib/audit";
+import {
+  getCurrentUser,
+  hasAdminRole,
+  requireAdmin,
+  requireUser,
+} from "./lib/auth";
 import { fail } from "./lib/errors";
+import { enforceRateLimit } from "./lib/rateLimit";
 
 const MAX_ATTEMPTS = 5;
+const WEBHOOK_TIMEOUT_MS = 10_000;
+
+/**
+ * The webhook target must be HTTPS, except for a loopback address used in local
+ * development. This stops a mis-set variable from sending signed payloads (and
+ * recipient emails) over plain HTTP to a remote host.
+ */
+function isAllowedWebhookUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    if (url.protocol === "https:") return true;
+    return (
+      url.protocol === "http:" &&
+      ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
 
 function publicAutomationEvent(event: {
   _id: string;
@@ -148,13 +175,22 @@ export const dispatchEvent = internalAction({
       return;
     }
 
+    if (!isAllowedWebhookUrl(webhookUrl)) {
+      await ctx.runMutation(internal.automation.markAttempt, {
+        automationEventId: args.automationEventId,
+        status: "failed",
+        errorSummary: "Webhook URL must use HTTPS",
+      });
+      return;
+    }
+
+    // Data minimisation: only what the workflow needs to compose one message.
+    // No user IDs, no names, no tool IDs, no descriptions.
     const body = {
       eventId: payload.event.eventId,
       eventType: payload.event.eventType,
       requestId: payload.event.requestId ?? null,
       loanId: payload.event.loanId ?? null,
-      toolId: payload.toolId ?? null,
-      recipientId: payload.recipientId ?? null,
       recipientEmail: payload.recipientEmail || null,
       toolName: payload.toolName,
       requestStatus: payload.requestStatus ?? null,
@@ -168,11 +204,12 @@ export const dispatchEvent = internalAction({
     try {
       const response = await fetch(webhookUrl, {
         method: "POST",
-        headers: {
-          ...signedHeaderRecord(signed),
-          "ngrok-skip-browser-warning": "1",
-        },
+        headers: signedHeaderRecord(signed),
         body: rawBody,
+        // Never follow redirects: a redirect would replay the signed body and
+        // recipient email to a host we did not configure.
+        redirect: "manual",
+        signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
       });
       const text = await response.text();
       if (!response.ok) {
@@ -248,7 +285,7 @@ export const retryFailed = mutation({
     const event = await ctx.db.get(args.automationEventId);
     if (!event) fail("Automation event not found.");
     const canSee =
-      user.role === "admin" ||
+      hasAdminRole(user) ||
       event.recipientId === user._id ||
       (event.requestId
         ? await requestVisible(ctx, event.requestId, user._id)
@@ -258,10 +295,18 @@ export const retryFailed = mutation({
     if (event.status !== "failed") {
       fail("Only failed automation events can be retried.");
     }
+    await enforceRateLimit(ctx, user._id, "automation.retry");
     await ctx.db.patch(event._id, {
       status: "pending",
+      attemptCount: 0,
       errorSummary: undefined,
       completedAt: undefined,
+    });
+    await recordAudit(ctx, {
+      actor: { kind: "user", user },
+      action: "automation.retry_requested",
+      targetType: "automationEvent",
+      targetId: event._id,
     });
     await ctx.scheduler.runAfter(0, internal.automation.dispatchEvent, {
       automationEventId: event._id,
@@ -298,7 +343,7 @@ export const listForRequest = query({
     if (
       request.borrowerId !== user._id &&
       request.lenderId !== user._id &&
-      user.role !== "admin"
+      !hasAdminRole(user)
     ) {
       fail("You cannot view automation for this request.");
     }
@@ -321,7 +366,7 @@ export const listForLoan = query({
     if (
       loan.borrowerId !== user._id &&
       loan.lenderId !== user._id &&
-      user.role !== "admin"
+      !hasAdminRole(user)
     ) {
       fail("You cannot view automation for this loan.");
     }
@@ -417,11 +462,28 @@ export const applyWriteback = internalMutation({
     }
     await ctx.db.patch(event._id, {
       status: args.status,
-      errorSummary: args.errorSummary,
-      externalExecutionId: args.externalExecutionId,
+      errorSummary: args.errorSummary?.slice(0, MAX_ERROR_SUMMARY_LENGTH),
+      externalExecutionId: args.externalExecutionId?.slice(0, 64),
       completedAt: Date.now(),
     });
     return { ok: true, duplicate: false };
+  },
+});
+
+/** Makes an n8n workflow failure visible in the admin audit log. */
+export const recordWorkflowFailure = internalMutation({
+  args: {
+    errorSummary: v.string(),
+    executionId: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    await recordAudit(ctx, {
+      actor: { kind: "integration" },
+      action: "automation.workflow_failed",
+      targetType: "n8nExecution",
+      targetId: args.executionId?.slice(0, 64),
+      detail: args.errorSummary.slice(0, MAX_ERROR_SUMMARY_LENGTH),
+    });
   },
 });
 

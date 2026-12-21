@@ -8,7 +8,10 @@ import {
   isToolAvailableOn,
   reservedRangesForTool,
 } from "./lib/availability";
+import { MAX_ACTIVE_LISTINGS_PER_USER } from "../lib/domain/constants";
+import { recordAudit } from "./lib/audit";
 import { requireOwner, requireUser } from "./lib/auth";
+import { enforceRateLimit } from "./lib/rateLimit";
 import { assertFound, fail } from "./lib/errors";
 import { removeListing } from "./lib/removeListing";
 
@@ -227,6 +230,16 @@ export const create = mutation({
     if (!parsed.success) {
       fail(parsed.error.issues[0]?.message ?? "Check the listing details.");
     }
+    const activeListings = await ctx.db
+      .query("tools")
+      .withIndex("by_owner_and_listingStatus", (q) =>
+        q.eq("ownerId", user._id).eq("listingStatus", "active"),
+      )
+      .take(MAX_ACTIVE_LISTINGS_PER_USER);
+    if (activeListings.length >= MAX_ACTIVE_LISTINGS_PER_USER) {
+      fail(`You can have at most ${MAX_ACTIVE_LISTINGS_PER_USER} active listings.`);
+    }
+    await enforceRateLimit(ctx, user._id, "listing.write");
     const now = Date.now();
     return await ctx.db.insert("tools", {
       ownerId: user._id,
@@ -262,6 +275,7 @@ export const update = mutation({
     if (!parsed.success) {
       fail(parsed.error.issues[0]?.message ?? "Check the listing details.");
     }
+    await enforceRateLimit(ctx, user._id, "listing.write");
     await ctx.db.patch(tool._id, {
       name: parsed.data.name,
       category: parsed.data.category,
@@ -281,5 +295,12 @@ export const remove = mutation({
       fail("You can only delete your own listings.");
     }
     await removeListing(ctx, tool);
+    await recordAudit(ctx, {
+      actor: { kind: "user", user },
+      action: "listing.removed",
+      targetType: "tool",
+      targetId: tool._id,
+      detail: "by owner",
+    });
   },
 });

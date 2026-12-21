@@ -17,9 +17,10 @@ The files are:
    - `n8n/workflows/error-handler.json`
    - `n8n/workflows/request-notifications.json`
    - `n8n/workflows/overdue-reminders.json`
-5. In each workflow, set the error workflow to **LendLoop Error Handler**.
-6. Activate the workflows.
-7. Copy the production webhook URL into Convex as `N8N_REQUEST_WEBHOOK_URL`.
+5. In **LendLoop Request Notifications** and **LendLoop Overdue Reminders**, open *Settings → Error workflow* and choose **LendLoop Error Handler**. (The export cannot carry this link because n8n assigns workflow IDs on import.) Failures then appear in Convex under **Admin → Audit log**.
+6. Activate all three workflows.
+7. Copy the production webhook URL into Convex as `N8N_REQUEST_WEBHOOK_URL` (HTTPS, except `localhost`).
+8. Smoke test: create a borrow request in the app. Within seconds the lender's loan/request activity shows *Request notification sent* (or *logged locally* with the mock adapter).
 
 ## Credentials and environment
 
@@ -66,6 +67,16 @@ Convex decides which loans are eligible. Defaults:
 
 The overdue workflow requests pages of 25 loans and follows `nextCursor` until it is exhausted. An empty eligible page still continues when more overdue loans remain. The loop stops after `OVERDUE_MAX_PAGES` or if a cursor does not advance, writes that failure to Convex, and then fails the execution so it stays visible.
 
-## Failure handling
+## Reliability and failure handling
 
-Transient HTTP failures retry with bounded attempts. Permanent failures stay visible in n8n execution history and can be written back to Convex. The error workflow strips secrets and personal details before recording a short summary.
+- **Webhook responses:** `200` with the delivery status, `401` for a bad or stale signature (no body echoed), `5xx` if sending fails after 3 attempts, so Convex retries with backoff.
+- **Duplicates:** the send step keeps a 24-hour set of processed event IDs (workflow static data) and passes the event ID to the email provider as an `Idempotency-Key`. Replays and Convex retries cannot send a second email.
+- **Write-backs** use deterministic event IDs and Convex ignores a write-back for an already-final event.
+- **Overdue run:** every HTTP call retries 3 times with a 15 s timeout. After the reminder write-backs, an *Assert write-backs* node throws if any failed, so a reminder that was sent but not recorded is never silent. A stuck cursor or hitting `OVERDUE_MAX_PAGES` is reported to Convex and fails the run.
+- **Error workflow:** posts a sanitised, 180-character summary to Convex, which stores it in the audit log. No secrets, addresses or payloads are included.
+- **Privacy:** `docker-compose.yml` stores no successful executions and prunes failed ones after 7 days, because execution data contains recipient addresses.
+
+## Security notes
+
+- The editor is published on `127.0.0.1` only. In production put it behind SSO/VPN.
+- Code nodes read secrets from environment variables (`N8N_BLOCK_ENV_ACCESS_IN_NODE=false` is required for HMAC signing). Anyone who can edit workflows can therefore read them; restrict editor access accordingly. See [SECURITY.md §5.5](../SECURITY.md).

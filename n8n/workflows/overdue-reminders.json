@@ -213,7 +213,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1980,
+        2090,
         300
       ]
     },
@@ -233,7 +233,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 1,
       "position": [
-        2200,
+        2310,
         300
       ]
     },
@@ -253,7 +253,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 1,
       "position": [
-        2420,
+        2530,
         300
       ]
     },
@@ -266,7 +266,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2640,
+        2750,
         420
       ]
     },
@@ -308,7 +308,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2860,
+        2970,
         420
       ],
       "retryOnFail": true,
@@ -325,7 +325,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3080,
+        3190,
         420
       ]
     },
@@ -338,7 +338,20 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2640,
+        2750,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// continueOnFail keeps one bad write-back from stopping the others, but it must\n// never be silent: a sent reminder that Convex did not record could be re-sent.\nconst items = $input.all();\nconst failed = items.filter((item) => item.json && item.json.error);\nif (failed.length > 0) {\n  throw new Error(`${failed.length} of ${items.length} reminder write-backs failed`);\n}\nreturn items;"
+      },
+      "id": "assert-writebacks",
+      "name": "Assert write-backs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1870,
         200
       ]
     }
@@ -443,7 +456,7 @@
       "main": [
         [
           {
-            "node": "Advance page",
+            "node": "Assert write-backs",
             "type": "main",
             "index": 0
           }
@@ -518,11 +531,23 @@
           }
         ]
       ]
+    },
+    "Assert write-backs": {
+      "main": [
+        [
+          {
+            "node": "Advance page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "errorWorkflow": ""
   },
   "meta": {
     "templateCredsSetupCompleted": false

@@ -34,9 +34,18 @@ export async function requireUser(ctx: Ctx): Promise<Doc<"users">> {
   return user;
 }
 
+/**
+ * Admin is only effective when BOTH the stored role and the deployment
+ * allowlist agree. Removing an ID from ADMIN_CLERK_USER_IDS therefore revokes
+ * access immediately, without waiting for the user to sign in again.
+ */
+export function hasAdminRole(user: Doc<"users">): boolean {
+  return user.role === "admin" && isAdminClerkUser(user.clerkUserId);
+}
+
 export async function requireAdmin(ctx: Ctx): Promise<Doc<"users">> {
   const user = await requireUser(ctx);
-  if (user.role !== "admin") {
+  if (!hasAdminRole(user)) {
     fail("Administrator access is required.");
   }
   return user;
@@ -47,7 +56,7 @@ export function requireOwner(
   ownerId: Id<"users">,
   message = "You can only manage your own listings.",
 ) {
-  if (user._id !== ownerId && user.role !== "admin") {
+  if (user._id !== ownerId) {
     fail(message);
   }
 }

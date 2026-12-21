@@ -45,8 +45,9 @@ export default async function OpenGraphImage() {
         </div>
         <img src={logo} height={56} width={Math.round((56 * 192.3) / 40)} alt="" />
         <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-          <div style={{ fontSize: 78, fontWeight: 800, lineHeight: 1.04, letterSpacing: "-0.04em", maxWidth: 820 }}>
-            Borrow what you need. <span style={{ color: "#14c8ea", marginLeft: 16 }}>Lend what you don&apos;t.</span>
+          <div style={{ display: "flex", flexWrap: "wrap", fontSize: 78, fontWeight: 800, lineHeight: 1.04, letterSpacing: "-0.04em", maxWidth: 820 }}>
+            <span>Borrow what you need.</span>
+            <span style={{ color: "#14c8ea", marginLeft: 16 }}>Lend what you don&apos;t.</span>
           </div>
           <div style={{ fontSize: 28, color: "#cfcbec", maxWidth: 780 }}>
             {DEFAULT_DESCRIPTION}

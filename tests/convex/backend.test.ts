@@ -2,7 +2,11 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api, internal } from "../../convex/_generated/api";
 import schema from "../../convex/schema";
-import { utcToday } from "../../lib/domain/dates";
+import { addUtcDays, utcToday } from "../../lib/domain/dates";
+import { signBody, signedHeaderRecord } from "../../lib/domain/hmac";
+
+/** Date helper: all booking tests are relative to today so they never go stale. */
+const d = (offsetDays: number) => addUtcDays(utcToday(), offsetDays);
 
 const modules = import.meta.glob("../../convex/**/*.{ts,js}");
 
@@ -122,15 +126,15 @@ describe("security and business rules", () => {
     await expect(
       alice.mutation(api.requests.create, {
         toolId,
-        startDate: "2026-12-21",
-        endDate: "2026-12-22",
+        startDate: d(0),
+        endDate: d(1),
       }),
     ).rejects.toThrow();
 
     const requestId = await bob.mutation(api.requests.create, {
       toolId,
-      startDate: "2026-12-21",
-      endDate: "2026-12-23",
+      startDate: d(0),
+      endDate: d(2),
     });
     await alice.mutation(api.requests.approve, { requestId });
 
@@ -139,8 +143,8 @@ describe("security and business rules", () => {
     await expect(
       cara.mutation(api.requests.create, {
         toolId,
-        startDate: "2026-12-22",
-        endDate: "2026-12-24",
+        startDate: d(1),
+        endDate: d(3),
       }),
     ).rejects.toThrow();
   });
@@ -156,8 +160,8 @@ describe("security and business rules", () => {
     });
     const requestId = await bob.mutation(api.requests.create, {
       toolId,
-      startDate: "2026-12-24",
-      endDate: "2026-12-26",
+      startDate: d(3),
+      endDate: d(5),
     });
     const loanId = await alice.mutation(api.requests.approve, { requestId });
     const loan = await alice.query(api.loans.getAuthorized, { loanId });
@@ -175,8 +179,8 @@ describe("security and business rules", () => {
     });
     const requestId = await bob.mutation(api.requests.create, {
       toolId,
-      startDate: "2026-12-24",
-      endDate: "2026-12-26",
+      startDate: d(3),
+      endDate: d(5),
     });
     const cara = t.withIdentity(asUser("user_cara", "cara@example.com", "Cara"));
     await cara.mutation(api.users.ensureCurrentUser, {});
@@ -240,23 +244,23 @@ describe("security and business rules", () => {
     });
     const requestId = await bob.mutation(api.requests.create, {
       toolId,
-      startDate: "2026-12-21",
-      endDate: "2026-12-22",
+      startDate: d(0),
+      endDate: d(1),
     });
     const loanId = await alice.mutation(api.requests.approve, { requestId });
 
     const first = await t.mutation(internal.reminders.recordReminderOutcome, {
       loanId,
       reminderType: "overdue",
-      scheduledDate: "2026-12-23",
-      idempotencyKey: `overdue:${loanId}:2026-12-23`,
+      scheduledDate: d(2),
+      idempotencyKey: `overdue:${loanId}:${d(2)}`,
       status: "mock_logged",
     });
     const second = await t.mutation(internal.reminders.recordReminderOutcome, {
       loanId,
       reminderType: "overdue",
-      scheduledDate: "2026-12-23",
-      idempotencyKey: `overdue:${loanId}:2026-12-23`,
+      scheduledDate: d(2),
+      idempotencyKey: `overdue:${loanId}:${d(2)}`,
       status: "mock_logged",
     });
     expect(first.duplicate).toBe(false);
@@ -455,5 +459,444 @@ describe("security and business rules", () => {
     });
     expect(second.loans).toHaveLength(1);
     expect(second.nextCursor).toBeNull();
+  });
+});
+
+const ADMIN_ID = "user_admin";
+
+function withEnv(values: Record<string, string | undefined>) {
+  const previous: Record<string, string | undefined> = {};
+  for (const [key, value] of Object.entries(values)) {
+    previous[key] = process.env[key];
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+  return () => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  };
+}
+
+async function listing(
+  user: ReturnType<ReturnType<typeof convexTest>["withIdentity"]>,
+  name = "Drill",
+) {
+  return await user.mutation(api.tools.create, {
+    name,
+    category: "Power tools",
+    condition: "Good",
+    description: "Cordless drill with a spare battery pack.",
+  });
+}
+
+describe("least privilege for admins", () => {
+  it("lets admins remove listings but not act as lender or edit listings", async () => {
+    const restore = withEnv({ ADMIN_CLERK_USER_IDS: ADMIN_ID });
+    try {
+      const t = convexTest(schema, modules);
+      const { alice, bob } = await seedUsers(t);
+      const admin = t.withIdentity(asUser(ADMIN_ID, "admin@example.com", "Admin"));
+      await admin.mutation(api.users.ensureCurrentUser, {});
+
+      const toolId = await listing(alice);
+      const requestId = await bob.mutation(api.requests.create, {
+        toolId,
+        startDate: d(1),
+        endDate: d(2),
+      });
+
+      await expect(admin.mutation(api.requests.approve, { requestId })).rejects.toThrow();
+      await expect(admin.mutation(api.requests.decline, { requestId })).rejects.toThrow();
+      await expect(
+        admin.mutation(api.tools.update, {
+          toolId,
+          name: "Admin edit",
+          category: "Other",
+          condition: "Good",
+          description: "Admins must not edit other people's listings.",
+        }),
+      ).rejects.toThrow();
+      await expect(admin.query(api.tools.getMine, { toolId })).rejects.toThrow();
+
+      const loanId = await alice.mutation(api.requests.approve, { requestId });
+      await expect(admin.mutation(api.loans.markReturned, { loanId })).rejects.toThrow();
+      await expect(admin.mutation(api.loans.confirmPickup, { loanId })).rejects.toThrow();
+      // Viewing every loan is part of the admin role.
+      expect(await admin.query(api.loans.getAuthorized, { loanId })).toBeTruthy();
+
+      await alice.mutation(api.loans.markReturned, { loanId });
+      await admin.mutation(api.admin.removeTool, { toolId });
+      const preview = await t.query(api.tools.listPublicPreview, {});
+      expect(preview).toHaveLength(0);
+    } finally {
+      restore();
+    }
+  });
+
+  it("revokes admin access as soon as the ID leaves the allowlist", async () => {
+    const restore = withEnv({ ADMIN_CLERK_USER_IDS: ADMIN_ID });
+    try {
+      const t = convexTest(schema, modules);
+      const admin = t.withIdentity(asUser(ADMIN_ID, "admin@example.com", "Admin"));
+      await admin.mutation(api.users.ensureCurrentUser, {});
+      expect((await admin.query(api.admin.stats, {})).totalUsers).toBe(1);
+
+      process.env.ADMIN_CLERK_USER_IDS = "";
+      await expect(admin.query(api.admin.stats, {})).rejects.toThrow();
+      expect((await admin.query(api.users.me, {}))?.role).toBe("user");
+
+      await admin.mutation(api.users.ensureCurrentUser, {});
+      const stored = await t.run(async (ctx) => ctx.db.query("users").first());
+      expect(stored?.role).toBe("user");
+    } finally {
+      restore();
+    }
+  });
+});
+
+describe("audit log", () => {
+  it("records privileged and lifecycle actions with ids only", async () => {
+    const restore = withEnv({ ADMIN_CLERK_USER_IDS: ADMIN_ID });
+    try {
+      const t = convexTest(schema, modules);
+      const { alice, bob } = await seedUsers(t);
+      const admin = t.withIdentity(asUser(ADMIN_ID, "admin@example.com", "Admin"));
+      await admin.mutation(api.users.ensureCurrentUser, {});
+      const toolId = await listing(alice);
+      const requestId = await bob.mutation(api.requests.create, {
+        toolId,
+        startDate: d(1),
+        endDate: d(2),
+      });
+      const loanId = await alice.mutation(api.requests.approve, { requestId });
+      await alice.mutation(api.loans.markReturned, { loanId });
+      const bobUser = await bob.query(api.users.me, {});
+      await admin.mutation(api.admin.setTrustedLender, {
+        userId: bobUser!._id,
+        isTrustedLender: true,
+      });
+      await admin.mutation(api.admin.removeTool, { toolId });
+
+      const log = await admin.query(api.admin.listAuditLogs, {
+        paginationOpts: { numItems: 50, cursor: null },
+      });
+      const actions = log.page.map((entry) => entry.action);
+      expect(actions).toEqual(
+        expect.arrayContaining([
+          "role.changed",
+          "request.approved",
+          "loan.returned",
+          "lender.trust_granted",
+          "listing.removed",
+        ]),
+      );
+      const serialized = JSON.stringify(log.page);
+      expect(serialized).not.toContain("@example.com");
+      expect(serialized).not.toContain("Alice");
+      await expect(
+        alice.query(api.admin.listAuditLogs, {
+          paginationOpts: { numItems: 10, cursor: null },
+        }),
+      ).rejects.toThrow();
+    } finally {
+      restore();
+    }
+  });
+});
+
+describe("abuse limits", () => {
+  it("rate limits borrow requests per user", async () => {
+    const t = convexTest(schema, modules);
+    const { alice, bob } = await seedUsers(t);
+    const toolIds = [];
+    for (let i = 0; i < 12; i += 1) toolIds.push(await listing(alice, `Tool ${i}`));
+    let created = 0;
+    let blocked = 0;
+    for (const toolId of toolIds) {
+      try {
+        await bob.mutation(api.requests.create, {
+          toolId,
+          startDate: d(1),
+          endDate: d(2),
+        });
+        created += 1;
+      } catch {
+        blocked += 1;
+      }
+    }
+    // Ten pending requests is the cap, whichever limit trips first.
+    expect(created).toBe(10);
+    expect(blocked).toBe(2);
+  });
+
+  it("rate limits listing writes and resets after the window", async () => {
+    const t = convexTest(schema, modules);
+    const { alice } = await seedUsers(t);
+    for (let i = 0; i < 30; i += 1) await listing(alice, `Tool ${i}`);
+    await expect(listing(alice, "One too many")).rejects.toThrow(/too often/);
+
+    // Age the window out: the same user may write again.
+    await t.run(async (ctx) => {
+      for (const row of await ctx.db.query("rateLimits").collect()) {
+        await ctx.db.patch(row._id, { windowStart: Date.now() - 2 * 60 * 60 * 1000 });
+      }
+    });
+    await listing(alice, "After the window");
+  });
+
+  it("caps loan length and booking horizon", async () => {
+    const t = convexTest(schema, modules);
+    const { alice, bob } = await seedUsers(t);
+    const toolId = await listing(alice);
+    await expect(
+      bob.mutation(api.requests.create, { toolId, startDate: d(1), endDate: d(45) }),
+    ).rejects.toThrow(/at most 30 days/);
+    await expect(
+      bob.mutation(api.requests.create, { toolId, startDate: d(400), endDate: d(401) }),
+    ).rejects.toThrow(/year in advance/);
+    await bob.mutation(api.requests.create, {
+      toolId,
+      startDate: d(1),
+      endDate: d(30),
+    });
+  });
+
+  it("limits how many active listings one user can hold", async () => {
+    const t = convexTest(schema, modules);
+    const { alice } = await seedUsers(t);
+    await t.run(async (ctx) => {
+      const owner = (await ctx.db.query("users").collect()).find(
+        (user) => user.clerkUserId === "user_alice",
+      )!;
+      const now = Date.now();
+      for (let i = 0; i < 50; i += 1) {
+        await ctx.db.insert("tools", {
+          ownerId: owner._id,
+          name: `Seed ${i}`,
+          category: "Other",
+          condition: "Good",
+          description: "Seeded to reach the listing cap.",
+          listingStatus: "active",
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+    });
+    await expect(listing(alice)).rejects.toThrow(/at most 50/);
+  });
+});
+
+describe("n8n integration endpoints", () => {
+  const SECRET = "test-writeback-secret-with-enough-length";
+
+  async function signed(path: string, body: unknown, eventId: string, overrides?: { timestamp?: number }) {
+    const raw = JSON.stringify(body);
+    const headers = await signBody(SECRET, raw, eventId, overrides?.timestamp);
+    return { path, raw, headers: signedHeaderRecord(headers) };
+  }
+
+  async function overdueLoan(t: ReturnType<typeof convexTest>) {
+    const { alice, bob } = await seedUsers(t);
+    const toolId = await listing(alice);
+    const requestId = await bob.mutation(api.requests.create, {
+      toolId,
+      startDate: d(0),
+      endDate: d(1),
+    });
+    return await alice.mutation(api.requests.approve, { requestId });
+  }
+
+  it("rejects unsigned, stale, tampered and oversized calls", async () => {
+    const restore = withEnv({ N8N_WRITEBACK_SECRET: SECRET });
+    try {
+      const t = convexTest(schema, modules);
+      const url = "/integrations/n8n/overdue-loans";
+      expect((await t.fetch(url, { method: "POST", body: "{}" })).status).toBe(401);
+
+      const stale = await signed(url, {}, "e1", { timestamp: Math.floor(Date.now() / 1000) - 3600 });
+      expect(
+        (await t.fetch(url, { method: "POST", body: stale.raw, headers: stale.headers })).status,
+      ).toBe(401);
+
+      const ok = await signed(url, { limit: 5 }, "e2");
+      expect(
+        (await t.fetch(url, { method: "POST", body: ok.raw, headers: ok.headers })).status,
+      ).toBe(200);
+      expect(
+        (await t.fetch(url, { method: "POST", body: `${ok.raw} `, headers: ok.headers })).status,
+      ).toBe(401);
+
+      const big = await signed(url, { pad: "x".repeat(20_000) }, "e3");
+      expect(
+        (await t.fetch(url, { method: "POST", body: big.raw, headers: big.headers })).status,
+      ).toBe(413);
+    } finally {
+      restore();
+    }
+  });
+
+  it("fails closed when the write-back secret is not configured", async () => {
+    const restore = withEnv({ N8N_WRITEBACK_SECRET: undefined });
+    try {
+      const t = convexTest(schema, modules);
+      const call = await signed("/integrations/n8n/overdue-loans", {}, "e1");
+      const response = await t.fetch(call.path, { method: "POST", body: call.raw, headers: call.headers });
+      expect(response.status).toBe(503);
+    } finally {
+      restore();
+    }
+  });
+
+  it("validates reminder write-backs and keeps them idempotent", async () => {
+    const restore = withEnv({ N8N_WRITEBACK_SECRET: SECRET });
+    try {
+      const t = convexTest(schema, modules);
+      const loanId = await overdueLoan(t);
+      const today = utcToday();
+      const body = {
+        loanId,
+        reminderType: "overdue",
+        scheduledDate: today,
+        idempotencyKey: `overdue:${loanId}:${today}`,
+        status: "sent",
+      };
+      const path = "/integrations/n8n/reminders/writeback";
+      const post = async (payload: unknown, eventId: string) => {
+        const call = await signed(path, payload, eventId);
+        return t.fetch(path, { method: "POST", body: call.raw, headers: call.headers });
+      };
+
+      const first = await post(body, "reminder-1");
+      expect(first.status).toBe(200);
+      expect((await first.json()).duplicate).toBe(false);
+      const second = await post(body, "reminder-1-retry");
+      expect((await second.json()).duplicate).toBe(true);
+      const records = await t.run(async (ctx) => ctx.db.query("reminderRecords").collect());
+      expect(records).toHaveLength(1);
+
+      expect((await post({ ...body, status: "exploded" }, "r2")).status).toBe(400);
+      expect((await post({ ...body, idempotencyKey: "overdue:other:2020-01-01" }, "r3")).status).toBe(400);
+      expect((await post({ ...body, loanId: "not-a-loan-id" }, "r4")).status).toBe(400);
+    } finally {
+      restore();
+    }
+  });
+
+  it("surfaces reported workflow failures in the audit log exactly once", async () => {
+    const restore = withEnv({ N8N_WRITEBACK_SECRET: SECRET, ADMIN_CLERK_USER_IDS: ADMIN_ID });
+    try {
+      const t = convexTest(schema, modules);
+      const admin = t.withIdentity(asUser(ADMIN_ID, "admin@example.com", "Admin"));
+      await admin.mutation(api.users.ensureCurrentUser, {});
+      const path = "/integrations/n8n/errors";
+      const call = await signed(path, { errorSummary: "Fetch failed", executionId: "42" }, "error-42");
+      for (let i = 0; i < 2; i += 1) {
+        const response = await t.fetch(path, { method: "POST", body: call.raw, headers: call.headers });
+        expect(response.status).toBe(200);
+      }
+      const log = await admin.query(api.admin.listAuditLogs, {
+        paginationOpts: { numItems: 20, cursor: null },
+      });
+      const failures = log.page.filter((entry) => entry.action === "automation.workflow_failed");
+      expect(failures).toHaveLength(1);
+      expect(failures[0]!.detail).toBe("Fetch failed");
+    } finally {
+      restore();
+    }
+  });
+});
+
+describe("outbox dispatch", () => {
+  it("sends a minimal signed payload and never follows redirects", async () => {
+    const restore = withEnv({
+      N8N_REQUEST_WEBHOOK_URL: "https://n8n.example.test/webhook/x",
+      N8N_WEBHOOK_SIGNING_SECRET: "test-signing-secret-with-enough-length",
+    });
+    const realFetch = globalThis.fetch;
+    const calls: { url: string; init: RequestInit }[] = [];
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return new Response(JSON.stringify({ status: "delivered", executionId: "7" }), {
+        status: 200,
+      });
+    }) as typeof fetch;
+    try {
+      const t = convexTest(schema, modules);
+      const { alice, bob } = await seedUsers(t);
+      const toolId = await listing(alice);
+      await bob.mutation(api.requests.create, { toolId, startDate: d(1), endDate: d(2) });
+      const events = await t.run(async (ctx) => ctx.db.query("automationEvents").collect());
+      await t.action(internal.automation.dispatchEvent, { automationEventId: events[0]!._id });
+
+      expect(calls).toHaveLength(1);
+      expect(calls[0]!.init.redirect).toBe("manual");
+      const body = JSON.parse(String(calls[0]!.init.body));
+      expect(Object.keys(body).sort()).toEqual(
+        [
+          "endDate", "eventId", "eventTimestamp", "eventType", "loanId",
+          "recipientEmail", "requestId", "requestStatus", "startDate", "toolName",
+        ].sort(),
+      );
+      expect(JSON.stringify(body)).not.toMatch(/Alice|Bob|description/);
+      const updated = await t.run(async (ctx) => ctx.db.get(events[0]!._id));
+      expect(updated?.status).toBe("delivered");
+    } finally {
+      globalThis.fetch = realFetch;
+      restore();
+    }
+  });
+
+  it("refuses to send over plain HTTP to a non-local host", async () => {
+    const restore = withEnv({
+      N8N_REQUEST_WEBHOOK_URL: "http://n8n.example.test/webhook/x",
+      N8N_WEBHOOK_SIGNING_SECRET: "test-signing-secret-with-enough-length",
+    });
+    const realFetch = globalThis.fetch;
+    let called = false;
+    globalThis.fetch = (async () => {
+      called = true;
+      return new Response("{}");
+    }) as typeof fetch;
+    try {
+      const t = convexTest(schema, modules);
+      const { alice, bob } = await seedUsers(t);
+      const toolId = await listing(alice);
+      await bob.mutation(api.requests.create, { toolId, startDate: d(1), endDate: d(2) });
+      const events = await t.run(async (ctx) => ctx.db.query("automationEvents").collect());
+      await t.action(internal.automation.dispatchEvent, { automationEventId: events[0]!._id });
+      expect(called).toBe(false);
+      const updated = await t.run(async (ctx) => ctx.db.get(events[0]!._id));
+      expect(updated?.status).toBe("failed");
+    } finally {
+      globalThis.fetch = realFetch;
+      restore();
+    }
+  });
+});
+
+describe("data retention", () => {
+  it("purges expired operational data and keeps business records", async () => {
+    const t = convexTest(schema, modules);
+    const { alice, bob } = await seedUsers(t);
+    const toolId = await listing(alice);
+    await bob.mutation(api.requests.create, { toolId, startDate: d(1), endDate: d(2) });
+    await t.run(async (ctx) => {
+      const old = Date.now() - 400 * 24 * 60 * 60 * 1000;
+      await ctx.db.insert("auditLogs", {
+        actorType: "system",
+        action: "role.changed",
+        targetType: "user",
+        createdAt: old,
+      });
+      const [event] = await ctx.db.query("automationEvents").collect();
+      await ctx.db.patch(event!._id, { status: "delivered", createdAt: old });
+    });
+    const purged = await t.mutation(internal.retention.purgeExpired, {});
+    expect(purged.audit).toBe(1);
+    expect(purged.events).toBe(1);
+    const requests = await t.run(async (ctx) => ctx.db.query("borrowRequests").collect());
+    expect(requests).toHaveLength(1);
   });
 });

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { api } from "@/convex/_generated/api";
 import { PageHeader } from "@/components/ui/page-header";
-import { Handshake, Lightning, ShieldCheck, Wrench } from "@phosphor-icons/react";
+import { ClipboardText, Handshake, Lightning, ShieldCheck, Wrench } from "@phosphor-icons/react";
 import { RecordTile } from "@/components/ui/record-card";
 
 export default function AdminHomePage() {
@@ -43,6 +43,7 @@ export default function AdminHomePage() {
           ["/admin/tools", "Tool listings", "Review and remove listings", Wrench],
           ["/admin/lenders", "Trusted lenders", "Grant or revoke the trusted badge", ShieldCheck],
           ["/admin/automation", "Automation status", "Notification delivery and retries", Lightning],
+          ["/admin/audit", "Audit log", "Who did what, and workflow failures", ClipboardText],
         ].map(([href, title, copy, Icon]) => {
           const I = Icon as typeof Wrench;
           return (

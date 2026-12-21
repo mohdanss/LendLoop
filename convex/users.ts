@@ -4,9 +4,11 @@ import {
   displayNameFromIdentity,
   getCurrentUser,
   getIdentity,
+  hasAdminRole,
   isAdminClerkUser,
   requireUser,
 } from "./lib/auth";
+import { recordAudit } from "./lib/audit";
 import { fail } from "./lib/errors";
 
 export const ensureCurrentUser = mutation({
@@ -26,10 +28,18 @@ export const ensureCurrentUser = mutation({
       .unique();
 
     if (existing) {
-      const nextRole =
-        existing.role === "admin" || isAdminClerkUser(identity.subject)
-          ? "admin"
-          : "user";
+      // The deployment allowlist is the single source of truth for admin, so a
+      // removed ID is demoted here as well as being refused in requireAdmin.
+      const nextRole = isAdminClerkUser(identity.subject) ? "admin" : "user";
+      if (existing.role !== nextRole) {
+        await recordAudit(ctx, {
+          actor: { kind: "system" },
+          action: "role.changed",
+          targetType: "user",
+          targetId: existing._id,
+          detail: `${existing.role}->${nextRole}`,
+        });
+      }
       if (
         existing.email !== email ||
         existing.displayName !== displayName ||
@@ -45,15 +55,26 @@ export const ensureCurrentUser = mutation({
       return existing._id;
     }
 
-    return await ctx.db.insert("users", {
+    const role = isAdminClerkUser(identity.subject) ? "admin" : "user";
+    const userId = await ctx.db.insert("users", {
       clerkUserId: identity.subject,
       email,
       displayName,
-      role: isAdminClerkUser(identity.subject) ? "admin" : "user",
+      role,
       isTrustedLender: false,
       createdAt: now,
       updatedAt: now,
     });
+    if (role === "admin") {
+      await recordAudit(ctx, {
+        actor: { kind: "system" },
+        action: "role.changed",
+        targetType: "user",
+        targetId: userId,
+        detail: "user->admin",
+      });
+    }
+    return userId;
   },
 });
 
@@ -68,7 +89,7 @@ export const me = query({
       _id: user._id,
       displayName: user.displayName,
       email: user.email,
-      role: user.role,
+      role: hasAdminRole(user) ? ("admin" as const) : ("user" as const),
       isTrustedLender: user.isTrustedLender,
     };
   },
@@ -89,7 +110,7 @@ export const viewer = query({
             _id: user._id,
             displayName: user.displayName,
             email: user.email,
-            role: user.role,
+            role: hasAdminRole(user) ? ("admin" as const) : ("user" as const),
             isTrustedLender: user.isTrustedLender,
           }
         : null,
