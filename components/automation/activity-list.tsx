@@ -12,12 +12,12 @@ export function RequestAutomation({
 }: {
   requestId: Id<"borrowRequests">;
 }) {
-  const events = useQuery(api.automation.listForRequest, { requestId });
+  const events = useQuery(api.automationActivity.listForRequest, { requestId });
   return <ActivityPanel events={events} />;
 }
 
 export function LoanAutomation({ loanId }: { loanId: Id<"loans"> }) {
-  const events = useQuery(api.automation.listForLoan, { loanId });
+  const events = useQuery(api.automationActivity.listForLoan, { loanId });
   return <ActivityPanel events={events} />;
 }
 

@@ -13,7 +13,7 @@ export function NotificationMenu({ signedIn }: { signedIn: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const { isAuthenticated } = useConvexAuth();
   const events = useQuery(
-    api.automation.listRecentForViewer,
+    api.automationActivity.listRecentForViewer,
     signedIn && isAuthenticated ? {} : "skip",
   );
 

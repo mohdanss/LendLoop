@@ -141,7 +141,8 @@ sequenceDiagram
 
 | Failure | Handling |
 |---|---|
-| n8n unreachable / 5xx | Convex retries with backoff, max 5, then `failed`; admin retry resets the counter |
+| n8n unreachable, 5xx, or a 2xx without an explicit `delivered`/`mock_logged` status | Convex retries with backoff, max 5, then `failed`; admin retry resets the counter |
+| Email provider fails | n8n retries 3 times, answers **502** so Convex retries, then fails the run so the error workflow reports it |
 | Same event delivered twice | n8n remembers event IDs for 24 h; email provider is called with `Idempotency-Key`; Convex ignores a write-back for an already-final event |
 | Reminder write-back retried | `idempotencyKey` is unique; second call returns `duplicate: true` |
 | Write-back fails after email sent | Workflow throws (`Assert write-backs`) so the failure is visible; Convex never saw the reminder, so the next run may re-send. This is the unavoidable at-least-once window and is documented rather than hidden |
@@ -168,7 +169,7 @@ Each loan shows its recent automation activity (e.g. "Borrower reminder sent") f
 - **Overdue scan loads all overdue loans** to build a stable cursor. Fine for a neighbourhood; at scale, paginate on `(endDate, _id)` with an index range instead.
 - **Public queries cannot be rate-limited inside Convex** (no caller identity). They return only name and category and are paginated; put a CDN/WAF rate limit in front in production.
 - **At-least-once delivery** means a rare duplicate email is possible in the write-back-failure window described in §6.3.
-- **No live end-to-end run was performed** against real Clerk, Convex Cloud, n8n and an email provider in this repository's test suite. Logic, authorization, HMAC compatibility (TypeScript signer ↔ n8n verifier code), idempotency and workflow wiring are tested offline; the live path needs your credentials (see README).
+- **Not exercised live:** real Clerk sign-in, Convex Cloud, and a real email provider. Logic, authorization, HMAC compatibility, idempotency and workflow wiring are covered by the test suite, and the n8n side was additionally run on a real n8n 1.82.3 against a stand-in Convex server (see README → Tests). The remaining live path needs your credentials.
 
 ## 9. Data lifecycle
 

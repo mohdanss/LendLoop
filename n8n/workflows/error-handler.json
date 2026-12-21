@@ -14,7 +14,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const execution = $json.execution || {};\nconst error = $json.trigger || $json;\nconst summary = String(error.error?.message || error.message || 'Workflow failed').slice(0, 180);\nconst eventId = execution.id ? `error-${execution.id}` : `error-${Date.now()}`;\nconsole.log(JSON.stringify({\n  workflow: $json.workflow?.name || 'unknown',\n  executionId: execution.id || null,\n  summary\n}));\nreturn [{\n  json: {\n    eventId: null,\n    errorSummary: summary,\n    executionId: execution.id || null,\n    receiptId: eventId\n  }\n}];"
+        "jsCode": "// The Error Trigger delivers { execution: { id, error, lastNodeExecuted }, workflow }.\n// Build a short summary that is safe to store: no email addresses, no long\n// token-like strings, no payloads.\nconst execution = $json.execution || {};\nconst workflow = $json.workflow || {};\nconst raw = String(\n  (execution.error && execution.error.message) || 'Workflow failed'\n);\nconst clean = raw\n  .replace(/[\\w.+-]+@[\\w-]+\\.[\\w.]+/g, '[email]')\n  .replace(/\\b[A-Za-z0-9_-]{24,}\\b/g, '[redacted]')\n  .replace(/\\s+/g, ' ')\n  .trim();\nconst where = execution.lastNodeExecuted ? ` / ${execution.lastNodeExecuted}` : '';\nconst summary = `${workflow.name || 'workflow'}${where}: ${clean}`.slice(0, 180);\nconst receiptId = execution.id ? `error-${execution.id}` : `error-${Date.now()}`;\nconsole.log(JSON.stringify({ workflow: workflow.name || 'unknown', executionId: execution.id || null, summary }));\nreturn [{\n  json: {\n    eventId: null,\n    errorSummary: summary,\n    executionId: execution.id || null,\n    receiptId\n  }\n}];"
       },
       "id": "sanitize-error",
       "name": "Sanitize error",

@@ -9,6 +9,7 @@ type WorkflowNode = {
   type: string;
   parameters: Record<string, unknown>;
   retryOnFail?: boolean;
+  onError?: string;
 };
 type Workflow = {
   nodes: WorkflowNode[];
@@ -89,6 +90,16 @@ describe("n8n workflow exports", () => {
         expect((n.parameters.options as { timeout?: number }).timeout).toBeGreaterThan(0);
       }
     }
+  });
+
+  it("a failed send answers 502 and still fails the execution", () => {
+    const workflow = load("request-notifications");
+    expect(node(workflow, "Send notification").onError).toBe("continueErrorOutput");
+    const branches = workflow.connections["Send notification"]!.main;
+    expect(branches[1]![0]!.node).toBe("Build failure response");
+    const respond = node(workflow, "Respond 502");
+    expect((respond.parameters.options as { responseCode: number }).responseCode).toBe(502);
+    expect(workflow.connections["Respond 502"]!.main[0]![0]!.node).toBe("Fail execution");
   });
 
   it("the notification webhook answers 401 for bad signatures", () => {
@@ -198,5 +209,34 @@ describe("overdue-reminders code nodes", () => {
     });
     const body = JSON.parse(out[0]!.json.body as string);
     expect(body.idempotencyKey).toBe(`${body.reminderType}:${body.loanId}:${body.scheduledDate}`);
+  });
+});
+
+describe("error-handler code node", () => {
+  it("summarises failures usefully without leaking emails or tokens", async () => {
+    const workflow = load("error-handler");
+    const out = await runCodeNode(
+      node(workflow, "Sanitize error").parameters.jsCode as string,
+      {
+        json: {
+          workflow: { name: "LendLoop Request Notifications" },
+          execution: {
+            id: "77",
+            lastNodeExecuted: "Send notification",
+            error: {
+              message:
+                "Email provider failed for lender@example.com using key re_abcdefghijklmnopqrstuvwxyz0123",
+            },
+          },
+        },
+      },
+    );
+    const summary = String(out[0]!.json.errorSummary);
+    expect(summary).toContain("LendLoop Request Notifications / Send notification");
+    expect(summary).toContain("Email provider failed");
+    expect(summary).not.toContain("lender@example.com");
+    expect(summary).not.toContain("re_abcdefghijklmnopqrstuvwxyz0123");
+    expect(summary.length).toBeLessThanOrEqual(180);
+    expect(out[0]!.json.receiptId).toBe("error-77");
   });
 });

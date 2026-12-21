@@ -14,7 +14,8 @@ import { Modal } from "@/components/ui/modal";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { formatIsoDate } from "@/lib/domain/dates";
+import { MAX_LOAN_DAYS } from "@/lib/domain/constants";
+import { addUtcDays, formatIsoDate, utcToday } from "@/lib/domain/dates";
 import { borrowRequestSchema } from "@/lib/validation/request";
 
 export default function ToolDetailPage() {
@@ -29,6 +30,7 @@ export default function ToolDetailPage() {
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
   const [requesting, setRequesting] = useState(false);
+  const today = utcToday();
 
   if (tool === undefined) return <PageSkeleton />;
   if (tool === null) {
@@ -150,11 +152,11 @@ export default function ToolDetailPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="startDate">Start date</Label>
-              <Input id="startDate" type="date" value={startDate} aria-invalid={Boolean(error) || undefined} onChange={(event) => setStartDate(event.target.value)} />
+              <Input id="startDate" type="date" min={today} value={startDate} aria-invalid={Boolean(error) || undefined} onChange={(event) => setStartDate(event.target.value)} />
             </div>
             <div>
               <Label htmlFor="endDate">End date</Label>
-              <Input id="endDate" type="date" value={endDate} aria-invalid={Boolean(error) || undefined} onChange={(event) => setEndDate(event.target.value)} />
+              <Input id="endDate" type="date" min={startDate || today} max={startDate ? addUtcDays(startDate, MAX_LOAN_DAYS - 1) : undefined} value={endDate} aria-invalid={Boolean(error) || undefined} onChange={(event) => setEndDate(event.target.value)} />
             </div>
           </div>
           {tool.reservedRanges.length > 0 ? (

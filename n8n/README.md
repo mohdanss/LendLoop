@@ -18,7 +18,7 @@ The files are:
    - `n8n/workflows/request-notifications.json`
    - `n8n/workflows/overdue-reminders.json`
 5. In **LendLoop Request Notifications** and **LendLoop Overdue Reminders**, open *Settings → Error workflow* and choose **LendLoop Error Handler**. (The export cannot carry this link because n8n assigns workflow IDs on import.) Failures then appear in Convex under **Admin → Audit log**.
-6. Activate all three workflows.
+6. Activate **LendLoop Request Notifications** and **LendLoop Overdue Reminders**. Leave **LendLoop Error Handler** inactive: n8n runs it automatically when a linked workflow fails, and refuses to activate a workflow that has only an error trigger.
 7. Copy the production webhook URL into Convex as `N8N_REQUEST_WEBHOOK_URL` (HTTPS, except `localhost`).
 8. Smoke test: create a borrow request in the app. Within seconds the lender's loan/request activity shows *Request notification sent* (or *logged locally* with the mock adapter).
 
@@ -69,7 +69,7 @@ The overdue workflow requests pages of 25 loans and follows `nextCursor` until i
 
 ## Reliability and failure handling
 
-- **Webhook responses:** `200` with the delivery status, `401` for a bad or stale signature (no body echoed), `5xx` if sending fails after 3 attempts, so Convex retries with backoff.
+- **Webhook responses:** `200` with `{status}` on success, `401` for a bad, stale or tampered signature (no body echoed), `502` if sending fails after 3 attempts. The run then also fails so the error workflow reports it. Convex only records a delivery when the response carries an explicit `delivered` or `mock_logged` status; anything else is retried with backoff.
 - **Duplicates:** the send step keeps a 24-hour set of processed event IDs (workflow static data) and passes the event ID to the email provider as an `Idempotency-Key`. Replays and Convex retries cannot send a second email.
 - **Write-backs** use deterministic event IDs and Convex ignores a write-back for an already-final event.
 - **Overdue run:** every HTTP call retries 3 times with a 15 s timeout. After the reminder write-backs, an *Assert write-backs* node throws if any failed, so a reminder that was sent but not recorded is never silent. A stuck cursor or hitting `OVERDUE_MAX_PAGES` is reported to Convex and fails the run.

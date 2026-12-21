@@ -848,6 +848,29 @@ describe("outbox dispatch", () => {
     }
   });
 
+  it("does not treat a 2xx without a confirmed status as delivered", async () => {
+    const restore = withEnv({
+      N8N_REQUEST_WEBHOOK_URL: "https://n8n.example.test/webhook/x",
+      N8N_WEBHOOK_SIGNING_SECRET: "test-signing-secret-with-enough-length",
+    });
+    const realFetch = globalThis.fetch;
+    // An n8n run that errored before responding answers 200 with an empty body.
+    globalThis.fetch = (async () => new Response("", { status: 200 })) as typeof fetch;
+    try {
+      const t = convexTest(schema, modules);
+      const { alice, bob } = await seedUsers(t);
+      const toolId = await listing(alice);
+      await bob.mutation(api.requests.create, { toolId, startDate: d(1), endDate: d(2) });
+      const events = await t.run(async (ctx) => ctx.db.query("automationEvents").collect());
+      await t.action(internal.automation.dispatchEvent, { automationEventId: events[0]!._id });
+      const updated = await t.run(async (ctx) => ctx.db.get(events[0]!._id));
+      expect(updated?.status).toBe("retrying");
+    } finally {
+      globalThis.fetch = realFetch;
+      restore();
+    }
+  });
+
   it("refuses to send over plain HTTP to a non-local host", async () => {
     const restore = withEnv({
       N8N_REQUEST_WEBHOOK_URL: "http://n8n.example.test/webhook/x",
@@ -898,5 +921,44 @@ describe("data retention", () => {
     expect(purged.events).toBe(1);
     const requests = await t.run(async (ctx) => ctx.db.query("borrowRequests").collect());
     expect(requests).toHaveLength(1);
+  });
+});
+
+describe("browse", () => {
+  it("filters by name, category and availability and flags own listings", async () => {
+    const t = convexTest(schema, modules);
+    const { alice, bob } = await seedUsers(t);
+    const drill = await listing(alice, "Cordless drill");
+    await alice.mutation(api.tools.create, {
+      name: "Garden rake",
+      category: "Garden",
+      condition: "Good",
+      description: "Steel garden rake with a long handle.",
+    });
+    const requestId = await bob.mutation(api.requests.create, {
+      toolId: drill,
+      startDate: d(0),
+      endDate: d(1),
+    });
+    await alice.mutation(api.requests.approve, { requestId });
+
+    const page = { numItems: 20, cursor: null };
+    const all = await bob.query(api.tools.browse, { paginationOpts: page });
+    expect(all.page).toHaveLength(2);
+    expect(all.page.every((tool) => tool.isOwnListing === false)).toBe(true);
+    expect((await alice.query(api.tools.browse, { paginationOpts: page })).page[0]!.isOwnListing).toBe(true);
+
+    const search = await bob.query(api.tools.browse, { paginationOpts: page, search: "RAKE" });
+    expect(search.page.map((tool) => tool.name)).toEqual(["Garden rake"]);
+    const garden = await bob.query(api.tools.browse, { paginationOpts: page, category: "Garden" });
+    expect(garden.page).toHaveLength(1);
+    const onLoan = await bob.query(api.tools.browse, { paginationOpts: page, availability: "on_loan" });
+    expect(onLoan.page.map((tool) => tool.name)).toEqual(["Cordless drill"]);
+    const free = await bob.query(api.tools.browse, { paginationOpts: page, availability: "available" });
+    expect(free.page.map((tool) => tool.name)).toEqual(["Garden rake"]);
+    for (const tool of all.page) {
+      expect(tool).not.toHaveProperty("ownerId");
+      expect(JSON.stringify(tool)).not.toContain("@example.com");
+    }
   });
 });

@@ -2,7 +2,7 @@
 
 import { usePaginatedQuery } from "convex/react";
 import { MagnifyingGlass, X } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ToolCard } from "@/components/tools/tool-card";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -29,6 +29,15 @@ export function SignedInBrowse() {
   );
 
   const filtersActive = Boolean(search || category || availability !== "all");
+
+  // Search and availability are filtered per page on the server, so a filtered
+  // page can be short or empty while more matches exist. Keep loading until we
+  // have a screenful or the list is exhausted.
+  useEffect(() => {
+    if (filtersActive && status === "CanLoadMore" && results.length < 12) {
+      loadMore(12);
+    }
+  }, [filtersActive, status, results.length, loadMore]);
 
   return (
     <div>
@@ -84,7 +93,8 @@ export function SignedInBrowse() {
       </div>
 
       <div className="mt-8">
-        {status === "LoadingFirstPage" ? (
+        {status === "LoadingFirstPage" ||
+        (results.length === 0 && status !== "Exhausted") ? (
           <ToolGridSkeleton />
         ) : results.length === 0 ? (
           <EmptyState

@@ -14,11 +14,11 @@ import { RecordCard, RecordTile } from "@/components/ui/record-card";
 export default function AdminAutomationPage() {
   const me = useQuery(api.users.me);
   const { results, status, loadMore } = usePaginatedQuery(
-    api.automation.adminList,
+    api.automationActivity.adminList,
     {},
     { initialNumItems: 20 },
   );
-  const retry = useMutation(api.automation.retryFailed);
+  const retry = useMutation(api.automationActivity.retryFailed);
 
   if (me === undefined || status === "LoadingFirstPage") return <PageSkeleton />;
   if (me?.role !== "admin") return <p>Administrator access is required.</p>;

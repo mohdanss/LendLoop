@@ -99,7 +99,7 @@ export const browse = query({
     ),
   },
   handler: async (ctx, args) => {
-    await requireUser(ctx);
+    const viewer = await requireUser(ctx);
     const listingQuery = args.category
       ? ctx.db
           .query("tools")
@@ -110,40 +110,31 @@ export const browse = query({
           .query("tools")
           .withIndex("by_listingStatus", (q) => q.eq("listingStatus", "active"));
 
+    // Category is filtered by index. Name search and availability are applied
+    // to each fetched page, so a page can come back short; the client keeps
+    // loading until it has enough results or the list is exhausted.
     const page = await listingQuery.order("desc").paginate(args.paginationOpts);
     const search = args.search?.trim().toLowerCase() ?? "";
     const today = utcToday();
 
-    const enriched = [];
+    const results = [];
     for (const tool of page.page) {
-      if (search && !tool.name.toLowerCase().includes(search)) {
-        continue;
-      }
+      if (search && !tool.name.toLowerCase().includes(search)) continue;
       const availableToday = await isToolAvailableOn(ctx, tool._id, today);
       if (args.availability === "available" && !availableToday) continue;
       if (args.availability === "on_loan" && availableToday) continue;
-      const owner = await ownerPublicBits(ctx, tool.ownerId);
-      enriched.push({
+      results.push({
         _id: tool._id,
         name: tool.name,
         category: tool.category,
         condition: tool.condition,
         description: tool.description,
         availableToday,
-        isOwnListing: false,
-        ...owner,
+        isOwnListing: tool.ownerId === viewer._id,
+        ...(await ownerPublicBits(ctx, tool.ownerId)),
       });
     }
-
-    const viewer = await requireUser(ctx);
-    const ownerById = new Map(page.page.map((tool) => [tool._id, tool.ownerId]));
-    return {
-      ...page,
-      page: enriched.map((tool) => ({
-        ...tool,
-        isOwnListing: ownerById.get(tool._id) === viewer._id,
-      })),
-    };
+    return { ...page, page: results };
   },
 });
 

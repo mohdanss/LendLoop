@@ -38,7 +38,7 @@ export default function DashboardPage() {
     isAuthenticated ? {} : "skip",
   );
   const automation = useQuery(
-    api.automation.listRecentForViewer,
+    api.automationActivity.listRecentForViewer,
     isAuthenticated ? {} : "skip",
   );
 

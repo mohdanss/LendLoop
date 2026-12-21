@@ -89,7 +89,7 @@ Fill `.env.n8n` with the **same** two secrets, `CONVEX_SITE_URL` (`https://<depl
 ```bash
 docker compose up -d
 ```
-Import the three workflows, set **LendLoop Error Handler** as the error workflow on the other two, and activate them. Step-by-step: [n8n/README.md](n8n/README.md).
+Import the three workflows, set **LendLoop Error Handler** as the error workflow on the other two, and activate the notifications and overdue workflows (not the error handler). Step-by-step: [n8n/README.md](n8n/README.md).
 
 > Convex Cloud cannot call `localhost`. For local testing expose n8n through a tunnel (ngrok, cloudflared) and use that HTTPS URL in `N8N_REQUEST_WEBHOOK_URL`, plus set n8n's `WEBHOOK_URL` to the same host. If the URL is unset, notification events are marked **skipped** (not failed) and the app keeps working.
 
@@ -162,7 +162,9 @@ CI (`.github/workflows/ci.yml`) runs typecheck, lint, tests, build and a depende
 - **Reliability:** idempotent write-backs, overdue pagination, retention, audit entries, workflow failure reporting.
 - **n8n workflows:** the exported Code nodes are executed in the tests: they must accept what Convex signs, reject forgeries, send each event once, fail loudly on lost write-backs, and contain no secrets.
 
-Not covered by automated tests: live Clerk sign-in, a real n8n execution against Convex Cloud, and real email delivery. These need your credentials; the Playwright smoke test covers only the public page.
+**Also verified by hand on a real n8n 1.82.3 container** (against a stand-in Convex server that verifies signatures independently): workflow import, webhook accept/reject (valid, replayed, wrong secret, tampered, stale), duplicate suppression, the scheduled overdue run with two-page cursor paging and per-loan write-backs, write-back retries, the 502 path when sending fails, and the error workflow reporting to Convex. That harness is not part of the repository.
+
+Not covered: live Clerk sign-in, a run against Convex Cloud itself, and real email delivery. These need your credentials; the Playwright smoke test covers only the public page.
 
 ---
 
