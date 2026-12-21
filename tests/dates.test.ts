@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatRelativeTime,
   isIsoDate,
   isOverdueLoan,
   isValidBorrowRange,
@@ -36,5 +37,14 @@ describe("date rules", () => {
 
   it("stores today as a UTC calendar date", () => {
     expect(utcToday(Date.parse("2026-12-20T23:30:00.000Z"))).toBe("2026-12-20");
+  });
+
+  it("formats relative time", () => {
+    const now = Date.parse("2026-12-20T12:00:00.000Z");
+    expect(formatRelativeTime(now - 10_000, now)).toBe("just now");
+    expect(formatRelativeTime(now - 5 * 60_000, now)).toBe("5 minutes ago");
+    expect(formatRelativeTime(now - 3 * 3_600_000, now)).toBe("3 hours ago");
+    expect(formatRelativeTime(now - 2 * 86_400_000, now)).toBe("2 days ago");
+    expect(formatRelativeTime(now - 60 * 86_400_000, now)).toMatch(/2026/);
   });
 });

@@ -65,6 +65,22 @@ export function formatTimestamp(timestamp: number, locale = "en-US"): string {
   }).format(new Date(timestamp));
 }
 
+/** "just now", "5 minutes ago", "2 days ago"; falls back to a date after 30 days. */
+export function formatRelativeTime(
+  timestamp: number,
+  nowMs: number = Date.now(),
+  locale = "en-US",
+): string {
+  const seconds = Math.round((timestamp - nowMs) / 1000);
+  const abs = Math.abs(seconds);
+  if (abs < 45) return "just now";
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "always" });
+  if (abs < 3600) return rtf.format(Math.round(seconds / 60), "minute");
+  if (abs < 86_400) return rtf.format(Math.round(seconds / 3600), "hour");
+  if (abs < 30 * 86_400) return rtf.format(Math.round(seconds / 86_400), "day");
+  return formatTimestamp(timestamp, locale);
+}
+
 export function isOverdueLoan(
   status: string,
   endDate: string,

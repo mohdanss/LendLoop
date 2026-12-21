@@ -5,7 +5,7 @@ import { useQuery } from "convex/react";
 import { StatusBadge } from "@/components/ui/badge";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { formatTimestamp } from "@/lib/domain/dates";
+import { formatRelativeTime, formatTimestamp } from "@/lib/domain/dates";
 
 export function RequestAutomation({
   requestId,
@@ -64,9 +64,13 @@ function ActivityList({
         <li key={event._id} className="flex items-center justify-between gap-3 text-sm">
           <span>
             {event.summary}
-            <span className="block text-text-muted">
-              {formatTimestamp(event.createdAt)}
-            </span>
+            <time
+              className="block text-text-muted"
+              dateTime={new Date(event.createdAt).toISOString()}
+              title={formatTimestamp(event.createdAt)}
+            >
+              {formatRelativeTime(event.createdAt)}
+            </time>
           </span>
           <StatusBadge status={event.status} />
         </li>
