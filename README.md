@@ -15,6 +15,16 @@ Built with **Next.js (App Router)**, **Clerk** (auth), **Convex** (data, rules, 
 
 ---
 
+## Screenshots
+
+Public pages, captured from the running app. Signed-in screens (dashboard, requests, admin) need a Clerk session, so they are not shown here.
+
+| Landing | Browse tools |
+|---|---|
+| ![Landing page](https://github.com/mohdanss/LendLoop/blob/staging/docs/screenshots/landing.png?raw=true) | ![Browse tools](https://github.com/mohdanss/LendLoop/blob/staging/docs/screenshots/browse.png?raw=true) |
+
+![Sign in](https://github.com/mohdanss/LendLoop/blob/staging/docs/screenshots/sign-in.png?raw=true)
+
 ## What it does
 
 **Public (no sign-in):** tagline, a read-only list of available tools showing **name and category only**, and a *Sign in to lend or borrow* button (Clerk).
