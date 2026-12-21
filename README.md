@@ -15,6 +15,16 @@ Built with **Next.js (App Router)**, **Clerk** (auth), **Convex** (data, rules, 
 
 ---
 
+## Screenshots
+
+Public pages, captured from the running app. Signed-in screens (dashboard, requests, admin) need a Clerk session, so they are not shown here.
+
+| Landing | Browse tools |
+|---|---|
+| ![Landing page](docs/screenshots/landing.png) | ![Browse tools](docs/screenshots/browse.png) |
+
+![Sign in](docs/screenshots/sign-in.png)
+
 ## What it does
 
 **Public (no sign-in):** tagline, a read-only list of available tools showing **name and category only**, and a *Sign in to lend or borrow* button (Clerk).
