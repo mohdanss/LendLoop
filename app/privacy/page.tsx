@@ -19,7 +19,7 @@ export default function PrivacyPage() {
           and loan details are available only to the people involved or to
           administrators.
         </p>
-        <h2 className="mt-10 font-display text-xl font-bold text-text-strong">
+        <h2 className="mt-10 font-display text-xl font-medium text-text-strong">
           What we keep
         </h2>
         <ul className="mt-3 list-disc space-y-2 pl-6 text-base leading-7 text-text-muted">

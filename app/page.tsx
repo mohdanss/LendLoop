@@ -104,7 +104,7 @@ export default function HomePage() {
                     </span>
                     <div>
                       <p className="text-xs font-bold uppercase tracking-[0.1em] text-[#8fe6f7]">Scheduled loan</p>
-                      <p className="font-display text-xl font-bold text-white">Cordless drill</p>
+                      <p className="font-display text-xl font-medium text-white">Cordless drill</p>
                     </div>
                   </div>
                   <span className="badge green">approved</span>
@@ -186,7 +186,7 @@ export default function HomePage() {
                     className="card hover flex h-full flex-col items-start gap-4 p-4 no-underline hover:no-underline"
                   >
                     <CategoryIcon category={category} large />
-                    <span className="font-display text-[15px] font-bold text-text-strong">{category}</span>
+                    <span className="font-display text-[15px] font-medium text-text-strong">{category}</span>
                   </Link>
                 </li>
               ))}

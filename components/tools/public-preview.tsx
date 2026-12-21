@@ -14,7 +14,7 @@ function LivePreview() {
   if (tools.length === 0) {
     return (
       <div className="card card-b text-center">
-        <p className="font-display text-lg font-bold text-text-strong">The shed is empty — for now</p>
+        <p className="font-display text-lg font-medium text-text-strong">The shed is empty — for now</p>
         <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-text-muted">
           Once neighbors start lending, their tools will appear here by name and
           category only.

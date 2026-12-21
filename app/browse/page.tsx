@@ -103,7 +103,7 @@ function BrowseContent() {
           <Lock size={22} weight="duotone" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-display text-[16px] font-bold text-text-strong">
+          <p className="font-display text-[16px] font-medium text-text-strong">
             Sign in to explore these tools
           </p>
           <p className="mt-0.5 text-sm leading-6 text-text-muted">
@@ -150,7 +150,7 @@ function SignedOutBrowseWithoutClerk() {
   return (
     <>
       <div className="lock-banner">
-        <p className="font-display text-[16px] font-bold text-text-strong">
+        <p className="font-display text-[16px] font-medium text-text-strong">
           Sign in to explore these tools
         </p>
       </div>

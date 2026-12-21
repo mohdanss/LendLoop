@@ -12,7 +12,21 @@ import { PageSkeleton } from "@/components/ui/skeleton";
 import { useAppConfig } from "@/components/providers";
 import { api } from "@/convex/_generated/api";
 
+// Sign-in and sign-up are focused screens: no site header or footer.
+const AUTH_PATHS = ["/sign-in", "/sign-up"];
+
 function PublicFrame({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  if (AUTH_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+    return (
+      <>
+        <SetupBanner />
+        <main id="main" className="flex-1">
+          {children}
+        </main>
+      </>
+    );
+  }
   return (
     <>
       <PublicHeader />

@@ -132,7 +132,7 @@ export default function DashboardPage() {
             <PageSkeleton />
           ) : automation.length === 0 ? (
             <div className="card card-b">
-              <p className="font-bold text-text-strong">All quiet</p>
+              <p className="font-medium text-text-strong">All quiet</p>
               <p className="mt-1 text-sm leading-6 text-text-muted">
                 Notifications and reminders will show up here after they run.
               </p>

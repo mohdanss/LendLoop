@@ -50,7 +50,7 @@ export default function AdminHomePage() {
             <Link key={href as string} href={href as string} className="card hover stat-card">
               <RecordTile icon={I} />
               <div>
-                <p className="font-display font-bold text-text-strong">{title as string}</p>
+                <p className="font-display font-medium text-text-strong">{title as string}</p>
                 <p className="mt-1 text-[13px] leading-5 text-text-muted">{copy as string}</p>
               </div>
             </Link>
