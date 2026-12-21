@@ -1222,10 +1222,66 @@ code {
   border-bottom: 1px solid var(--border);
 }
 
-.topbar-title {
-  font: 700 15px var(--font-display);
+/* Breadcrumbs in the top bar: muted trail, strong current page. */
+.breadcrumbs {
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.breadcrumbs ol {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: nowrap;
+}
+
+.breadcrumbs li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 13px var(--font-display);
+  color: var(--text-muted);
+}
+
+.breadcrumbs a {
+  color: inherit;
+  text-decoration: none;
+  border-radius: 6px;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.breadcrumbs a:hover {
+  color: var(--brand);
+  background: var(--brand-50);
+}
+
+[data-theme="dark"] .breadcrumbs a:hover {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.breadcrumbs li[data-current] {
   color: var(--text-strong);
+  font-weight: 700;
+  font-size: 15px;
   letter-spacing: -0.01em;
+}
+
+.breadcrumbs .crumb-sep {
+  color: var(--text-muted);
+  opacity: 0.6;
+}
+
+/* On small screens keep only the current page so the search stays usable. */
+@media (max-width: 767px) {
+  .breadcrumbs li:not([data-current]) {
+    display: none;
+  }
 }
 
 .topbar-search {

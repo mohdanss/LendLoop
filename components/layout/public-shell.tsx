@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@clerk/nextjs";
+import { useConvexAuth, useQuery } from "convex/react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { AppShell } from "./app-shell";
@@ -9,6 +10,7 @@ import { PublicHeader } from "./public-header";
 import { SetupBanner } from "@/components/setup-banner";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { useAppConfig } from "@/components/providers";
+import { api } from "@/convex/_generated/api";
 
 function PublicFrame({ children }: { children: React.ReactNode }) {
   return (
@@ -21,6 +23,30 @@ function PublicFrame({ children }: { children: React.ReactNode }) {
       <PublicFooter />
     </>
   );
+}
+
+// Signed-in shell for public routes. It looks up the viewer so the Admin link
+// shows here too; the server still enforces admin on every admin call.
+function ShellWithViewer({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated } = useConvexAuth();
+  const viewer = useQuery(api.users.viewer, isAuthenticated ? {} : "skip");
+  return (
+    <AppShell variant="app" signedIn isAdmin={viewer?.user?.role === "admin"}>
+      {children}
+    </AppShell>
+  );
+}
+
+function SignedInShell({ children }: { children: React.ReactNode }) {
+  const { convexConfigured } = useAppConfig();
+  if (!convexConfigured) {
+    return (
+      <AppShell variant="app" signedIn>
+        {children}
+      </AppShell>
+    );
+  }
+  return <ShellWithViewer>{children}</ShellWithViewer>;
 }
 
 function PublicChrome({ children }: { children: React.ReactNode }) {
@@ -36,10 +62,10 @@ function PublicChrome({ children }: { children: React.ReactNode }) {
   }, [redirectHome, router]);
   if (signedIn) {
     return (
-      <AppShell variant="app" signedIn>
+      <SignedInShell>
         <SetupBanner />
         {redirectHome ? <PageSkeleton /> : children}
-      </AppShell>
+      </SignedInShell>
     );
   }
   return <PublicFrame>{children}</PublicFrame>;

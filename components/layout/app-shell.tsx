@@ -20,6 +20,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Logo } from "@/components/brand/logo";
 import { AppDialogsProvider, useAppDialogs } from "@/components/layout/app-dialogs";
 import { GlobalSearch } from "@/components/layout/global-search";
+import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { NotificationMenu } from "@/components/layout/notification-menu";
 import { useAppConfig } from "@/components/providers";
 import { ThemeToggle } from "@/components/theme-provider";
@@ -61,22 +62,6 @@ const adminGroup: NavGroup = {
   label: "Admin",
   items: [{ href: "/admin", label: "Admin console", icon: ShieldCheck }],
 };
-
-function titleFor(pathname: string) {
-  if (pathname === "/") return "Home";
-  if (pathname.startsWith("/browse/")) return "Tool";
-  if (pathname === "/browse") return "Browse tools";
-  if (pathname.startsWith("/dashboard/tools/")) return "Tool details";
-  const match = [...groups, adminGroup]
-    .flatMap((group) => group.items)
-    .find((item) => item.href === pathname);
-  if (match) return match.label;
-  if (pathname.startsWith("/admin")) return "Admin";
-  if (pathname === "/about") return "About";
-  if (pathname === "/privacy") return "Privacy";
-  if (pathname === "/terms") return "Terms";
-  return "LendLoop";
-}
 
 function isActive(pathname: string, href: string) {
   if (href === "/dashboard") return pathname === href;
@@ -204,7 +189,7 @@ function AppShellInner({
           >
             <List size={18} aria-hidden="true" />
           </button>
-          <span className="topbar-title">{titleFor(pathname)}</span>
+          <Breadcrumbs pathname={pathname} />
           <GlobalSearch
             pages={flat}
             onListTool={openListing}
