@@ -33,7 +33,7 @@ Out of scope for this project: physical security, the security of Clerk/Convex/n
 
 ## 4. Public surface and data minimisation
 
-- The unauthenticated page can read exactly `{ _id, name, category }` of **active** listings (paginated). No owner, description, condition, availability, or dates. *Why:* the brief asks for "name and category only", and anything more lets a stranger profile who owns what and when they are away.
+- The unauthenticated page can read exactly `{ _id, name, category }` of **active** listings (paginated). No owner, description, condition, availability, or dates. *Why:* the public page is meant to show name and category only, and anything more lets a stranger profile who owns what and when they are away.
 - Removed listings return `null` from public queries.
 - Convex → n8n payload carries the minimum for one message (see ARCHITECTURE §6.1). User IDs, names, tool IDs, descriptions and the counter-party are excluded. The overdue endpoint returns the borrower's email because the reminder must be addressed to someone, and nothing else about them.
 - The audit log stores identifiers and fixed strings only. A test asserts it contains no email or display name.
@@ -140,7 +140,3 @@ See ARCHITECTURE §9 for the full table. A daily job deletes expired receipts, c
 | Duplicate email possible if a write-back fails after sending | Inherent to at-least-once delivery; visible, not silent |
 | Overdue endpoint returns borrower emails to anyone holding a fresh signed request | Requires the secret; TLS prevents capture; short validity window |
 | No MFA enforcement for admins | Enforce in Clerk for allowlisted users |
-
-## 12. Note for the application email (security / privacy consideration)
-
-> In a clinician-facing product the same pattern I used in LendLoop would apply to protected data: **authorise on the server, minimise what leaves the system, and make every privileged action auditable.** In LendLoop the admin role is granted from a deployment allowlist and re-verified on every call, admins cannot perform lender actions, outbound automation payloads contain only the fields one message needs (no identifiers, no free text), and the audit log stores IDs only so it can be retained longer than the data it describes. In a healthcare setting I would add field-level encryption for clinical attributes, break-glass access that is reviewed after the fact, immutable audit storage (e.g. CloudTrail plus write-once logs), explicit retention and erasure workflows, and a BAA and sub-processor review for every vendor in the path, including the workflow engine.

@@ -19,7 +19,7 @@ flowchart LR
 
 | Component | Responsibility | Why this component |
 |---|---|---|
-| **Next.js (App Router)** | Public page, signed-in dashboard, admin console | Required by the brief; server-rendered public pages give SEO and a fast first paint, the signed-in area is client-side and reactive. |
+| **Next.js (App Router)** | Public page, signed-in dashboard, admin console | Server-rendered public pages give SEO and a fast first paint, the signed-in area is client-side and reactive. |
 | **Clerk** | Sign-up, sign-in, sessions | Identity is a solved problem and a poor place for custom code. Convex trusts only Clerk-issued JWTs. |
 | **Convex** | Data, business rules, authorization, scheduled jobs, HTTP endpoints | Every rule is a server function with transactional guarantees, so authorization cannot be bypassed from the UI. |
 | **n8n** | Notification delivery, daily overdue sweep | Delivery channels change often and are operations work, not product logic. Keeping them in a workflow engine means the app never imports an email SDK and a channel swap needs no deploy. |
@@ -81,7 +81,7 @@ Design choices:
 | Mark trusted lender | no | no | no | yes |
 | Audit log, automation status | no | no | no | yes |
 
-*Why admin cannot approve or return loans:* the brief grants admins three powers (remove listings, view all loans, mark trusted lenders). Letting an admin act as lender would be an undocumented, unaudited-by-design capability that makes a compromised admin account far more damaging. Admins keep what moderation needs and nothing else.
+*Why admin cannot approve or return loans:* the product spec grants admins three powers (remove listings, view all loans, mark trusted lenders). Letting an admin act as lender would be an undocumented, unaudited-by-design capability that makes a compromised admin account far more damaging. Admins keep what moderation needs and nothing else.
 
 *Why the allowlist is the source of truth:* admin is granted by `ADMIN_CLERK_USER_IDS` (a Convex environment variable), not by a database edit or an in-app screen, and `hasAdminRole` requires **both** the stored role and the allowlist to agree on every call. Removing an ID revokes access on the next request, even for a session that is already open. There is deliberately no "promote to admin" mutation to attack.
 
@@ -183,7 +183,7 @@ Each loan shows its recent automation activity (e.g. "Borrower reminder sent") f
 
 ## 10. Mapping to a production AWS stack
 
-The brief's team runs on AWS. The design carries over directly; only the hosting changes:
+The design carries over to AWS directly; only the hosting changes:
 
 | Here | On AWS |
 |---|---|
