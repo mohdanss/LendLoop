@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { ImageResponse } from "next/og";
 import { DEFAULT_DESCRIPTION, SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 
@@ -5,7 +7,14 @@ export const alt = `${SITE_NAME} — ${SITE_TAGLINE}`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-export default function OpenGraphImage() {
+async function dataUri(file: string) {
+  const svg = await readFile(path.join(process.cwd(), "public", "brand", file));
+  return `data:image/svg+xml;base64,${svg.toString("base64")}`;
+}
+
+export default async function OpenGraphImage() {
+  const logo = await dataUri("lendloop-logo-dark.svg");
+  const glyph = await dataUri("lendloop-glyph.svg");
   return new ImageResponse(
     (
       <div
@@ -15,39 +24,31 @@ export default function OpenGraphImage() {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          background: "#0c2340",
-          color: "#f4f8fc",
+          background: "linear-gradient(135deg, #21134d 0%, #17152f 100%)",
+          color: "#ffffff",
           padding: "72px",
+          position: "relative",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "18px" }}>
-          <div
-            style={{
-              width: "56px",
-              height: "56px",
-              borderRadius: "999px",
-              background: "#1b4f9c",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <div
-              style={{
-                width: "24px",
-                height: "24px",
-                borderRadius: "999px",
-                background: "#f3f6fb",
-              }}
-            />
-          </div>
-          <div style={{ fontSize: 36, fontWeight: 700 }}>{SITE_NAME}</div>
+        <div
+          style={{
+            position: "absolute",
+            right: "-40px",
+            top: "40px",
+            width: "520px",
+            height: "560px",
+            display: "flex",
+            opacity: 0.35,
+          }}
+        >
+          <img src={glyph} width={520} height={540} alt="" />
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
-          <div style={{ fontSize: 64, fontWeight: 700, lineHeight: 1.1 }}>
-            {SITE_TAGLINE}
+        <img src={logo} height={56} width={Math.round((56 * 192.3) / 40)} alt="" />
+        <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+          <div style={{ fontSize: 78, fontWeight: 800, lineHeight: 1.04, letterSpacing: "-0.04em", maxWidth: 820 }}>
+            Borrow what you need. <span style={{ color: "#14c8ea", marginLeft: 16 }}>Lend what you don&apos;t.</span>
           </div>
-          <div style={{ fontSize: 28, color: "#c5d4e8", maxWidth: 900 }}>
+          <div style={{ fontSize: 28, color: "#cfcbec", maxWidth: 780 }}>
             {DEFAULT_DESCRIPTION}
           </div>
         </div>

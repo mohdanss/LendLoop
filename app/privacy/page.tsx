@@ -11,15 +11,16 @@ export const metadata = pageMetadata({
 export default function PrivacyPage() {
   return (
     <PublicShell>
-      <main className="mx-auto max-w-3xl px-4 py-12">
-        <h1 className="page-title">Privacy</h1>
+      <div className="container max-w-3xl py-14 md:py-20">
+        <p className="eyebrow mb-3">Legal</p>
+        <h1 className="page-title !text-[40px]">Privacy</h1>
         <p className="mt-4 text-base leading-7 text-text-muted">
           This is a placeholder privacy page for the take-home assignment.
           Public pages show tool names and categories only. Account, request,
           and loan details are available only to the people involved or to
           administrators.
         </p>
-      </main>
+      </div>
     </PublicShell>
   );
 }

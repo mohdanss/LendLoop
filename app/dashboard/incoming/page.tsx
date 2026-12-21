@@ -4,7 +4,6 @@ import { useMutation, usePaginatedQuery } from "convex/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { RequestAutomation } from "@/components/automation/activity-list";
-import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -12,6 +11,9 @@ import { PageSkeleton } from "@/components/ui/skeleton";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { formatIsoDate } from "@/lib/domain/dates";
+import { PageHeader } from "@/components/ui/page-header";
+import { CalendarBlank, Check, Tray, User } from "@phosphor-icons/react";
+import { RecordCard, RecordTile } from "@/components/ui/record-card";
 
 export default function IncomingRequestsPage() {
   const { results, status, loadMore } = usePaginatedQuery(
@@ -28,8 +30,8 @@ export default function IncomingRequestsPage() {
 
   return (
     <div>
-      <h1 className="page-title">Incoming requests</h1>
-      <div className="mt-8">
+      <PageHeader eyebrow="Lending" title="Incoming requests" lead="Neighbors asking to borrow your tools. Approve or decline each one." />
+      <div>
         {status === "LoadingFirstPage" ? (
           <PageSkeleton />
         ) : results.length === 0 ? (
@@ -42,44 +44,36 @@ export default function IncomingRequestsPage() {
         ) : (
           <div className="space-y-4">
             {results.map((request) => (
-              <article
+              <RecordCard
                 key={request._id}
-                className="card p-5"
+                leading={<RecordTile icon={Tray} tone="cyan" />}
+                title={request.toolName}
+                subtitle={`${request.borrowerName} wants to borrow this`}
+                status={request.status}
+                facts={[
+                  { icon: User, text: request.borrowerName },
+                  {
+                    icon: CalendarBlank,
+                    text: `${formatIsoDate(request.startDate)} – ${formatIsoDate(request.endDate)}`,
+                    mono: true,
+                  },
+                ]}
+                actions={
+                  request.status === "pending" ? (
+                    <>
+                      <Button size="sm" onClick={() => setAction({ id: request._id, type: "approve" })}>
+                        <Check size={14} weight="bold" aria-hidden="true" />
+                        Approve
+                      </Button>
+                      <Button variant="tertiary" size="sm" onClick={() => setAction({ id: request._id, type: "decline" })}>
+                        Decline
+                      </Button>
+                    </>
+                  ) : undefined
+                }
               >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-[18px] leading-[26px]">{request.toolName}</h2>
-                    <p className="text-sm text-text-muted">
-                      {request.borrowerName} asked for{" "}
-                      {formatIsoDate(request.startDate)} –{" "}
-                      {formatIsoDate(request.endDate)}
-                    </p>
-                  </div>
-                  <StatusBadge status={request.status} />
-                </div>
-                {request.status === "pending" ? (
-                  <div className="mt-4 flex gap-2">
-                    <Button
-                      onClick={() =>
-                        setAction({ id: request._id, type: "approve" })
-                      }
-                    >
-                      Approve
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={() =>
-                        setAction({ id: request._id, type: "decline" })
-                      }
-                    >
-                      Decline
-                    </Button>
-                  </div>
-                ) : null}
-                <div className="mt-4 border-t border-border pt-4">
-                  <RequestAutomation requestId={request._id} />
-                </div>
-              </article>
+                <RequestAutomation requestId={request._id} />
+              </RecordCard>
             ))}
           </div>
         )}

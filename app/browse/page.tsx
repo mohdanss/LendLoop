@@ -7,7 +7,9 @@ import Link from "next/link";
 import { PublicShell } from "@/components/layout/public-shell";
 import { useAppConfig } from "@/components/providers";
 import { SignedInBrowse } from "@/components/tools/signed-in-browse";
-import { Button } from "@/components/ui/button";
+import { ToolCard } from "@/components/tools/tool-card";
+import { buttonClass } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ToolGridSkeleton } from "@/components/ui/skeleton";
 import { api } from "@/convex/_generated/api";
@@ -35,24 +37,21 @@ function PublicBrowse() {
     <>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {results.map((tool) => (
-          <Link
+          <ToolCard
             key={tool._id}
             href={`/browse/${tool._id}`}
-            className="card hover block p-5 no-underline hover:no-underline"
-          >
-            <p className="text-xs font-semibold text-brand-700">{tool.category}</p>
-            <h2 className="mt-2 text-[18px] leading-[26px]">{tool.name}</h2>
-            <p className="mt-3 text-sm text-text-muted">
-              Sign in to view details and request this tool.
-            </p>
-          </Link>
+            name={tool.name}
+            category={tool.category}
+            teaser="Sign in to view details and request this tool."
+            cta="View tool"
+          />
         ))}
       </div>
       {status === "CanLoadMore" ? (
-        <div className="mt-6">
-          <Button variant="secondary" onClick={() => loadMore(12)}>
-            Load more
-          </Button>
+        <div className="mt-8 text-center">
+          <button type="button" className={buttonClass("tertiary")} onClick={() => loadMore(12)}>
+            Load more tools
+          </button>
         </div>
       ) : null}
     </>
@@ -90,9 +89,6 @@ function BrowseContent() {
     }
     return (
       <>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-text-muted">
-          You are signed in. Open a tool to see details and request dates.
-        </p>
         <div className="mt-8">
           <SignedInBrowse />
         </div>
@@ -102,22 +98,22 @@ function BrowseContent() {
 
   return (
     <>
-      <div className="lock-banner mt-5">
-        <Lock className="mt-0.5 h-5 w-5 shrink-0 text-brand-700" aria-hidden="true" />
-        <div>
-          <p className="font-display text-[16px] text-text-strong">
+      <div className="lock-banner items-center">
+        <span className="cat-tile" data-tone="violet">
+          <Lock size={22} weight="duotone" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-[16px] font-bold text-text-strong">
             Sign in to explore these tools
           </p>
-          <p className="mt-1 text-sm leading-6 text-text-muted">
+          <p className="mt-0.5 text-sm leading-6 text-text-muted">
             Anyone can see the names. Sign in to open a listing, check dates, and
             send a borrow request.
           </p>
-          <div className="mt-3">
-            <Link href="/sign-in">
-              <Button>Sign in to continue</Button>
-            </Link>
-          </div>
         </div>
+        <Link href="/sign-in" className={buttonClass()}>
+          Sign in to continue
+        </Link>
       </div>
       <div className="mt-8">
         <PublicBrowse />
@@ -129,10 +125,14 @@ function BrowseContent() {
 export default function BrowsePage() {
   return (
     <PublicShell>
-      <main className="mx-auto max-w-[1100px] px-4 py-12">
-        <h1 className="page-title">Browse tools</h1>
+      <div className="container py-12 md:py-16">
+        <PageHeader
+          eyebrow="Neighborhood shed"
+          title="Browse tools"
+          lead="Everything your neighbors are happy to lend, from drills to tents."
+        />
         <BrowseGate />
-      </main>
+      </div>
     </PublicShell>
   );
 }
@@ -149,8 +149,8 @@ function SignedOutBrowseWithoutClerk() {
   const { convexConfigured } = useAppConfig();
   return (
     <>
-      <div className="lock-banner mt-5">
-        <p className="font-display text-[16px] text-text-strong">
+      <div className="lock-banner">
+        <p className="font-display text-[16px] font-bold text-text-strong">
           Sign in to explore these tools
         </p>
       </div>

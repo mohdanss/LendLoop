@@ -4,7 +4,6 @@ import { useMutation, usePaginatedQuery } from "convex/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { RequestAutomation } from "@/components/automation/activity-list";
-import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -12,6 +11,9 @@ import { PageSkeleton } from "@/components/ui/skeleton";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { formatIsoDate, formatTimestamp } from "@/lib/domain/dates";
+import { PageHeader } from "@/components/ui/page-header";
+import { CalendarBlank, ClipboardText } from "@phosphor-icons/react";
+import { RecordCard, RecordTile } from "@/components/ui/record-card";
 
 export default function MyRequestsPage() {
   const { results, status, loadMore } = usePaginatedQuery(
@@ -24,8 +26,8 @@ export default function MyRequestsPage() {
 
   return (
     <div>
-      <h1 className="page-title">My requests</h1>
-      <div className="mt-8">
+      <PageHeader eyebrow="Borrowing" title="My requests" lead="Requests you have sent to neighbors, and where each one stands." />
+      <div>
         {status === "LoadingFirstPage" ? (
           <PageSkeleton />
         ) : results.length === 0 ? (
@@ -38,37 +40,29 @@ export default function MyRequestsPage() {
         ) : (
           <div className="space-y-4">
             {results.map((request) => (
-              <article
+              <RecordCard
                 key={request._id}
-                className="card p-5"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-[18px] leading-[26px]">{request.toolName}</h2>
-                    <p className="text-sm text-text-muted">
-                      {formatIsoDate(request.startDate)} –{" "}
-                      {formatIsoDate(request.endDate)}
-                    </p>
-                    <p className="text-sm text-text-muted">
-                      Updated {formatTimestamp(request.updatedAt)}
-                    </p>
-                  </div>
-                  <StatusBadge status={request.loanStatus ?? request.status} />
-                </div>
-                {request.status === "pending" ? (
-                  <div className="mt-4">
-                    <Button
-                      variant="secondary"
-                      onClick={() => setPendingId(request._id)}
-                    >
+                leading={<RecordTile icon={ClipboardText} />}
+                title={request.toolName}
+                subtitle={`Updated ${formatTimestamp(request.updatedAt)}`}
+                status={request.loanStatus ?? request.status}
+                facts={[
+                  {
+                    icon: CalendarBlank,
+                    text: `${formatIsoDate(request.startDate)} – ${formatIsoDate(request.endDate)}`,
+                    mono: true,
+                  },
+                ]}
+                actions={
+                  request.status === "pending" ? (
+                    <Button variant="tertiary" size="sm" onClick={() => setPendingId(request._id)}>
                       Cancel request
                     </Button>
-                  </div>
-                ) : null}
-                <div className="mt-4 border-t border-border pt-4">
-                  <RequestAutomation requestId={request._id} />
-                </div>
-              </article>
+                  ) : undefined
+                }
+              >
+                <RequestAutomation requestId={request._id} />
+              </RecordCard>
             ))}
           </div>
         )}

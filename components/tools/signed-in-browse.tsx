@@ -1,9 +1,9 @@
 "use client";
 
 import { usePaginatedQuery } from "convex/react";
-import Link from "next/link";
+import { MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useState } from "react";
-import { StatusBadge } from "@/components/ui/badge";
+import { ToolCard } from "@/components/tools/tool-card";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
@@ -28,50 +28,59 @@ export function SignedInBrowse() {
     { initialNumItems: 12 },
   );
 
+  const filtersActive = Boolean(search || category || availability !== "all");
+
   return (
     <div>
-      <div className="grid gap-3 md:grid-cols-4">
-        <Input
-          placeholder="Search by name"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          aria-label="Search tools"
-        />
-        <select
-          className="select"
-          value={category}
-          onChange={(event) =>
-            setCategory(event.target.value as ToolCategory | "")
-          }
-          aria-label="Filter by category"
-        >
-          <option value="">All categories</option>
-          {TOOL_CATEGORIES.map((item) => (
-            <option key={item}>{item}</option>
-          ))}
-        </select>
-        <select
-          className="select"
-          value={availability}
-          onChange={(event) =>
-            setAvailability(event.target.value as typeof availability)
-          }
-          aria-label="Filter by availability"
-        >
-          <option value="all">Any availability</option>
-          <option value="available">Available today</option>
-          <option value="on_loan">On loan today</option>
-        </select>
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setSearch("");
-            setCategory("");
-            setAvailability("all");
-          }}
-        >
-          Reset filters
-        </Button>
+      <div className="card card-b !p-4">
+        <div className="grid gap-3 md:grid-cols-[1.6fr_1fr_1fr_auto]">
+          <div className="search-field">
+            <MagnifyingGlass size={18} aria-hidden="true" />
+            <Input
+              placeholder="Search by name"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              aria-label="Search tools"
+            />
+          </div>
+          <select
+            className="select"
+            value={category}
+            onChange={(event) =>
+              setCategory(event.target.value as ToolCategory | "")
+            }
+            aria-label="Filter by category"
+          >
+            <option value="">All categories</option>
+            {TOOL_CATEGORIES.map((item) => (
+              <option key={item}>{item}</option>
+            ))}
+          </select>
+          <select
+            className="select"
+            value={availability}
+            onChange={(event) =>
+              setAvailability(event.target.value as typeof availability)
+            }
+            aria-label="Filter by availability"
+          >
+            <option value="all">Any availability</option>
+            <option value="available">Available today</option>
+            <option value="on_loan">On loan today</option>
+          </select>
+          <Button
+            variant="tertiary"
+            disabled={!filtersActive}
+            onClick={() => {
+              setSearch("");
+              setCategory("");
+              setAvailability("all");
+            }}
+          >
+            <X size={14} weight="bold" aria-hidden="true" />
+            Reset
+          </Button>
+        </div>
       </div>
 
       <div className="mt-8">
@@ -85,42 +94,24 @@ export function SignedInBrowse() {
         ) : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {results.map((tool) => (
-              <article key={tool._id} className="card p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-semibold text-brand-700">
-                      {tool.category}
-                    </p>
-                    <h2 className="mt-1 text-[18px] leading-[26px]">{tool.name}</h2>
-                  </div>
-                  <StatusBadge
-                    status={tool.availableToday ? "available" : "on_loan"}
-                  />
-                </div>
-                <p className="mt-2 text-sm text-text-muted">{tool.condition}</p>
-                <p className="mt-2 line-clamp-3 text-sm leading-6 text-text-muted">
-                  {tool.description}
-                </p>
-                {tool.isTrustedLender ? (
-                  <div className="mt-3">
-                    <StatusBadge status="trusted" />
-                  </div>
-                ) : null}
-                <div className="mt-4">
-                  <Link href={`/dashboard/tools/${tool._id}`}>
-                    <Button variant={tool.isOwnListing ? "secondary" : "primary"}>
-                      {tool.isOwnListing ? "View your listing" : "Request tool"}
-                    </Button>
-                  </Link>
-                </div>
-              </article>
+              <ToolCard
+                key={tool._id}
+                href={`/dashboard/tools/${tool._id}`}
+                name={tool.name}
+                category={tool.category}
+                condition={tool.condition}
+                description={tool.description}
+                availableToday={tool.availableToday}
+                trusted={tool.isTrustedLender}
+                cta={tool.isOwnListing ? "View your listing" : "Request tool"}
+              />
             ))}
           </div>
         )}
         {status === "CanLoadMore" ? (
-          <div className="mt-6">
-            <Button variant="secondary" onClick={() => loadMore(12)}>
-              Load more
+          <div className="mt-8 text-center">
+            <Button variant="tertiary" onClick={() => loadMore(12)}>
+              Load more tools
             </Button>
           </div>
         ) : null}

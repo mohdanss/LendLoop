@@ -60,7 +60,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <ThemeProvider>
       <AppConfigContext.Provider value={config}>
         {content}
-        <Toaster position="top-right" richColors />
+        <Toaster position="top-right" richColors closeButton />
       </AppConfigContext.Provider>
     </ThemeProvider>
   );
@@ -71,10 +71,17 @@ export function Providers({ children }: { children: React.ReactNode }) {
         publishableKey={clerkKey}
         appearance={{
           variables: {
-            colorPrimary: "#1b4f9c",
-            borderRadius: "12px",
+            colorPrimary: "#5631a1",
+            colorBackground: "#ffffff",
+            borderRadius: "10px",
             fontFamily: "var(--font-body)",
             fontFamilyButtons: "var(--font-display)",
+          },
+          elements: {
+            card: "shadow-none border border-[#e8e7ed] rounded-2xl",
+            formButtonPrimary:
+              "bg-[#5631a1] hover:bg-[#47278a] shadow-none font-semibold normal-case",
+            footerActionLink: "text-[#5631a1] font-semibold",
           },
         }}
       >

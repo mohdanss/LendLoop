@@ -19,10 +19,12 @@ export function ListingForm({
   initial,
   submitLabel,
   onSubmit,
+  onCancel,
 }: {
   initial?: Partial<ListingInput>;
   submitLabel: string;
   onSubmit: (values: ListingInput) => Promise<void>;
+  onCancel?: () => void;
 }) {
   const [values, setValues] = useState<ListingInput>({
     name: initial?.name ?? "",
@@ -53,7 +55,7 @@ export function ListingForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-xl space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-5">
       <div>
         <Label htmlFor="name">Tool name</Label>
         <Input
@@ -117,10 +119,17 @@ export function ListingForm({
         </p>
         <FieldError message={errors.description} />
       </div>
-      <Button type="submit" disabled={pending}>
-        {pending ? "Saving..." : submitLabel}
-      </Button>
-      {success ? (
+      <div className="modal-actions">
+        {onCancel ? (
+          <Button type="button" variant="tertiary" onClick={onCancel}>
+            Cancel
+          </Button>
+        ) : null}
+        <Button type="submit" loading={pending}>
+          {pending ? "Saving..." : submitLabel}
+        </Button>
+      </div>
+      {success && !onCancel ? (
         <p className="text-sm font-semibold text-link" role="status">
           Listing saved.
         </p>

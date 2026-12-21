@@ -2,10 +2,12 @@
 
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { toast } from "sonner";
-import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { api } from "@/convex/_generated/api";
+import { PageHeader } from "@/components/ui/page-header";
+import { User } from "@phosphor-icons/react";
+import { RecordCard, RecordTile } from "@/components/ui/record-card";
 
 export default function AdminLendersPage() {
   const me = useQuery(api.users.me);
@@ -21,47 +23,43 @@ export default function AdminLendersPage() {
 
   return (
     <div>
-      <h1 className="page-title">Trusted lenders</h1>
-      <div className="mt-6 space-y-3">
+      <PageHeader eyebrow="Admin" title="Trusted lenders" />
+      <div className="space-y-3">
         {results.map((user) => (
-          <article
+          <RecordCard
             key={user._id}
-            className="flex items-center justify-between card p-4"
-          >
-            <div>
-              <h2 className="font-semibold">{user.displayName}</h2>
-              <p className="text-sm text-text-muted">{user.email}</p>
-              {user.isTrustedLender ? (
-                <div className="mt-2">
-                  <StatusBadge status="trusted" />
-                </div>
-              ) : null}
-            </div>
-            <Button
-              variant="secondary"
-              onClick={async () => {
-                try {
-                  await setTrusted({
-                    userId: user._id,
-                    isTrustedLender: !user.isTrustedLender,
-                  });
-                  toast.success(
-                    user.isTrustedLender
-                      ? "Trusted lender removed."
-                      : "Marked as trusted lender.",
-                  );
-                } catch (error) {
-                  toast.error(
-                    error instanceof Error
-                      ? error.message
-                      : "Could not update lender.",
-                  );
-                }
-              }}
-            >
-              {user.isTrustedLender ? "Remove trust" : "Mark trusted"}
-            </Button>
-          </article>
+            leading={<RecordTile icon={User} tone={user.isTrustedLender ? "cyan" : "violet"} />}
+            title={user.displayName}
+            subtitle={user.email}
+            status={user.isTrustedLender ? "trusted" : undefined}
+            actions={
+              <Button
+                variant={user.isTrustedLender ? "tertiary" : "secondary"}
+                size="sm"
+                onClick={async () => {
+                  try {
+                    await setTrusted({
+                      userId: user._id,
+                      isTrustedLender: !user.isTrustedLender,
+                    });
+                    toast.success(
+                      user.isTrustedLender
+                        ? "Trusted lender removed."
+                        : "Marked as trusted lender.",
+                    );
+                  } catch (error) {
+                    toast.error(
+                      error instanceof Error
+                        ? error.message
+                        : "Could not update lender.",
+                    );
+                  }
+                }}
+              >
+                {user.isTrustedLender ? "Remove trust" : "Mark trusted"}
+              </Button>
+            }
+          />
         ))}
       </div>
       {status === "CanLoadMore" ? (

@@ -1,5 +1,6 @@
 "use client";
 
+import { BellSimple } from "@phosphor-icons/react";
 import { useQuery } from "convex/react";
 import { StatusBadge } from "@/components/ui/badge";
 import { api } from "@/convex/_generated/api";
@@ -12,12 +13,31 @@ export function RequestAutomation({
   requestId: Id<"borrowRequests">;
 }) {
   const events = useQuery(api.automation.listForRequest, { requestId });
-  return <ActivityList events={events} />;
+  return <ActivityPanel events={events} />;
 }
 
 export function LoanAutomation({ loanId }: { loanId: Id<"loans"> }) {
   const events = useQuery(api.automation.listForLoan, { loanId });
-  return <ActivityList events={events} />;
+  return <ActivityPanel events={events} />;
+}
+
+function ActivityPanel({
+  events,
+}: {
+  events: Parameters<typeof ActivityList>[0]["events"];
+}) {
+  const count = events?.length;
+  return (
+    <details className="record-details">
+      <summary>
+        <BellSimple size={16} aria-hidden="true" />
+        Notification history{count ? ` (${count})` : ""}
+      </summary>
+      <div>
+        <ActivityList events={events} />
+      </div>
+    </details>
+  );
 }
 
 function ActivityList({
