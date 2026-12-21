@@ -4,13 +4,18 @@ import { useMutation, usePaginatedQuery } from "convex/react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import { StatusBadge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { PencilSimple, Plus, Trash } from "@phosphor-icons/react";
+import { Button, buttonClass } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { PageHeader } from "@/components/ui/page-header";
+import { useAppDialogs } from "@/components/layout/app-dialogs";
+import { ListingDialog, type EditableTool } from "@/components/tools/listing-dialog";
+import { CategoryIcon } from "@/components/tools/category-icon";
+import { RecordCard } from "@/components/ui/record-card";
 
 export default function ListingsPage() {
   const { results, status, loadMore } = usePaginatedQuery(
@@ -21,55 +26,63 @@ export default function ListingsPage() {
   const remove = useMutation(api.tools.remove);
   const [pendingId, setPendingId] = useState<Id<"tools"> | null>(null);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<EditableTool | null>(null);
+  const { openListing } = useAppDialogs();
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="font-display text-4xl">My listings</h1>
-        <Link href="/dashboard/listings/new">
-          <Button>List a tool</Button>
-        </Link>
-      </div>
-      <div className="mt-8">
+      <PageHeader
+        eyebrow="Lending"
+        title="My listings"
+        lead="The tools you share with neighbors."
+        actions={
+          <button type="button" className={buttonClass()} onClick={openListing}>
+            <Plus size={16} weight="bold" aria-hidden="true" />
+            List a tool
+          </button>
+        }
+      />
+      <div>
         {status === "LoadingFirstPage" ? (
           <PageSkeleton />
         ) : results.length === 0 ? (
           <EmptyState
             title="No listed tools"
             description="Share something a neighbor might need for a weekend project."
-            actionHref="/dashboard/listings/new"
-            actionLabel="List a tool"
+            action={
+              <button type="button" className={buttonClass()} onClick={openListing}>
+                <Plus size={16} weight="bold" aria-hidden="true" />
+                List a tool
+              </button>
+            }
           />
         ) : (
           <div className="space-y-3">
             {results.map((tool) => (
-              <article
+              <RecordCard
                 key={tool._id}
-                className="flex flex-col gap-3 rounded-[16px] border border-line bg-paper-raised p-4 md:flex-row md:items-center md:justify-between"
-              >
-                <div>
-                  <h2 className="font-display text-2xl">{tool.name}</h2>
-                  <p className="text-sm text-ink-soft">
-                    {tool.category} · {tool.condition}
-                  </p>
-                  <div className="mt-2">
-                    <StatusBadge
-                      status={tool.availableToday ? "available" : "on_loan"}
-                    />
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Link href={`/dashboard/listings/${tool._id}/edit`}>
-                    <Button variant="secondary">Edit</Button>
-                  </Link>
-                  <Link href="/dashboard/incoming">
-                    <Button variant="ghost">Incoming requests</Button>
-                  </Link>
-                  <Button variant="danger" onClick={() => setPendingId(tool._id)}>
+                leading={<CategoryIcon category={tool.category} large />}
+                title={tool.name}
+                subtitle={`${tool.category} · ${tool.condition} condition`}
+                status={tool.availableToday ? "available" : "on_loan"}
+                actions={
+                  <>
+                    <Button variant="tertiary" size="sm" onClick={() => setEditing(tool)}>
+                      <PencilSimple size={14} aria-hidden="true" />
+                      Edit
+                    </Button>
+                    <Link href="/dashboard/incoming" className={buttonClass("ghost", "sm")}>
+                      Incoming requests
+                    </Link>
+                  </>
+                }
+                danger={
+                  <Button variant="danger-ghost" size="sm" onClick={() => setPendingId(tool._id)}>
+                    <Trash size={14} aria-hidden="true" />
                     Delete
                   </Button>
-                </div>
-              </article>
+                }
+              />
             ))}
           </div>
         )}
@@ -81,6 +94,7 @@ export default function ListingsPage() {
           </div>
         ) : null}
       </div>
+      <ListingDialog open={editing !== null} tool={editing} onClose={() => setEditing(null)} />
       <ConfirmDialog
         open={pendingId !== null}
         title="Delete this listing?"

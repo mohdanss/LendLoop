@@ -3,39 +3,36 @@ import { Logo } from "@/components/brand/logo";
 
 export function PublicFooter() {
   return (
-    <footer className="mt-auto border-t border-line bg-paper-raised">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 md:grid-cols-4">
-        <div className="md:col-span-2">
-          <Logo />
-          <p className="mt-3 max-w-sm text-sm leading-6 text-ink-soft">
-            A neighborhood tool library for borrowing what you need and lending
-            what you do not.
+    <footer className="site-footer">
+      <div className="container grid gap-10 py-14 md:grid-cols-[1.6fr_1fr_1fr_1fr]">
+        <div>
+          <Logo height={30} />
+          <p className="mt-4 max-w-xs text-sm leading-6 text-text-muted">
+            A neighborhood tool library. Borrow what you need, lend what you
+            don&apos;t, and keep good tools in circulation.
           </p>
         </div>
         <div>
-          <p className="text-sm font-semibold">Product</p>
-          <div className="mt-3 space-y-2 text-sm text-ink-soft">
-            <Link href="/browse" className="block hover:text-pine">
-              Browse tools
-            </Link>
-            <Link href="/#how-it-works" className="block hover:text-pine">
-              How it works
-            </Link>
-            <Link href="/about" className="block hover:text-pine">
-              About
-            </Link>
-          </div>
+          <p className="foot-title">Product</p>
+          <Link href="/browse" className="flink">Browse tools</Link>
+          <Link href="/#how-it-works" className="flink">How it works</Link>
+          <Link href="/sign-up" className="flink">Start lending</Link>
         </div>
         <div>
-          <p className="text-sm font-semibold">Legal</p>
-          <div className="mt-3 space-y-2 text-sm text-ink-soft">
-            <Link href="/privacy" className="block hover:text-pine">
-              Privacy
-            </Link>
-            <Link href="/terms" className="block hover:text-pine">
-              Terms
-            </Link>
-          </div>
+          <p className="foot-title">Company</p>
+          <Link href="/about" className="flink">About</Link>
+          <Link href="/design-system" className="flink">Design system</Link>
+        </div>
+        <div>
+          <p className="foot-title">Legal</p>
+          <Link href="/privacy" className="flink">Privacy</Link>
+          <Link href="/terms" className="flink">Terms</Link>
+        </div>
+      </div>
+      <div className="border-t border-border">
+        <div className="container flex flex-wrap items-center justify-between gap-2 py-5 text-[13px] text-text-muted">
+          <p>© {new Date().getFullYear()} LendLoop. Share more, buy less.</p>
+          <p>Built for neighbors.</p>
         </div>
       </div>
     </footer>

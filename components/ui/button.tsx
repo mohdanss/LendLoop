@@ -1,30 +1,61 @@
 import { cn } from "@/lib/utils";
 import type { ButtonHTMLAttributes } from "react";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Variant =
+  | "primary"
+  | "secondary"
+  | "tertiary"
+  | "ghost"
+  | "danger"
+  | "danger-ghost"
+  | "onbrand"
+  | "outline-onbrand";
+type Size = "sm" | "md" | "lg";
 
 const styles: Record<Variant, string> = {
-  primary:
-    "bg-pine text-white hover:bg-pine-dark disabled:bg-pine/50",
-  secondary:
-    "bg-paper-raised text-ink border border-line hover:bg-sage disabled:opacity-50",
-  ghost: "bg-transparent text-ink hover:bg-sage disabled:opacity-50",
-  danger: "bg-danger text-white hover:opacity-90 disabled:opacity-50",
+  primary: "btn-primary",
+  secondary: "btn-secondary",
+  tertiary: "btn-tertiary",
+  ghost: "btn-ghost",
+  danger: "btn-danger",
+  "danger-ghost": "btn-danger-ghost",
+  onbrand: "btn-onbrand",
+  "outline-onbrand": "btn-outline-onbrand",
+};
+
+const sizes: Record<Size, string> = {
+  sm: "btn-sm",
+  md: "",
+  lg: "btn-lg",
 };
 
 export function Button({
   className,
   variant = "primary",
+  size = "md",
+  loading = false,
+  children,
+  disabled,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: Variant;
+  size?: Size;
+  loading?: boolean;
+}) {
   return (
     <button
-      className={cn(
-        "inline-flex h-10 items-center justify-center rounded-[8px] px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed",
-        styles[variant],
-        className,
-      )}
+      className={cn("btn", styles[variant], sizes[size], className)}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...props}
-    />
+    >
+      {loading ? <span className="spin" aria-hidden="true" /> : null}
+      {children}
+    </button>
   );
+}
+
+/** Link styled as a button. Avoids invalid <a><button/></a> nesting. */
+export function buttonClass(variant: Variant = "primary", size: Size = "md", extra?: string) {
+  return cn("btn", styles[variant], sizes[size], extra);
 }

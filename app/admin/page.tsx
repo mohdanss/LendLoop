@@ -4,6 +4,9 @@ import { useQuery } from "convex/react";
 import Link from "next/link";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { api } from "@/convex/_generated/api";
+import { PageHeader } from "@/components/ui/page-header";
+import { Handshake, Lightning, ShieldCheck, Wrench } from "@phosphor-icons/react";
+import { RecordTile } from "@/components/ui/record-card";
 
 export default function AdminHomePage() {
   const stats = useQuery(api.admin.stats);
@@ -25,23 +28,33 @@ export default function AdminHomePage() {
 
   return (
     <div>
-      <h1 className="font-display text-4xl">Admin</h1>
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <PageHeader eyebrow="Admin" title="Admin" />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {cards.map(([label, value]) => (
-          <div
-            key={label}
-            className="rounded-[16px] border border-line bg-paper-raised p-4"
-          >
-            <p className="text-sm text-ink-soft">{label}</p>
-            <p className="mt-2 font-display text-3xl">{value}</p>
+          <div key={label} className="card stat-card">
+            <div className="stat-top"><span>{label}</span></div>
+            <p className="stat"><span className="v">{value}</span></p>
           </div>
         ))}
       </div>
-      <div className="mt-8 flex flex-wrap gap-3 text-sm font-semibold text-pine">
-        <Link href="/admin/loans">All loans</Link>
-        <Link href="/admin/tools">Tool listings</Link>
-        <Link href="/admin/lenders">Trusted lenders</Link>
-        <Link href="/admin/automation">Automation status</Link>
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          ["/admin/loans", "All loans", "Every loan across the neighborhood", Handshake],
+          ["/admin/tools", "Tool listings", "Review and remove listings", Wrench],
+          ["/admin/lenders", "Trusted lenders", "Grant or revoke the trusted badge", ShieldCheck],
+          ["/admin/automation", "Automation status", "Notification delivery and retries", Lightning],
+        ].map(([href, title, copy, Icon]) => {
+          const I = Icon as typeof Wrench;
+          return (
+            <Link key={href as string} href={href as string} className="card hover stat-card">
+              <RecordTile icon={I} />
+              <div>
+                <p className="font-display font-bold text-text-strong">{title as string}</p>
+                <p className="mt-1 text-[13px] leading-5 text-text-muted">{copy as string}</p>
+              </div>
+            </Link>
+          );
+        })}
       </div>
     </div>
   );

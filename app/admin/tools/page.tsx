@@ -8,6 +8,10 @@ import { ConfirmDialog } from "@/components/ui/dialog";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { PageHeader } from "@/components/ui/page-header";
+import { Trash, User } from "@phosphor-icons/react";
+import { CategoryIcon } from "@/components/tools/category-icon";
+import { RecordCard } from "@/components/ui/record-card";
 
 export default function AdminToolsPage() {
   const me = useQuery(api.users.me);
@@ -24,23 +28,22 @@ export default function AdminToolsPage() {
 
   return (
     <div>
-      <h1 className="font-display text-4xl">Tool listings</h1>
-      <div className="mt-6 space-y-3">
+      <PageHeader eyebrow="Admin" title="Tool listings" />
+      <div className="space-y-3">
         {results.map((tool) => (
-          <article
+          <RecordCard
             key={tool._id}
-            className="flex items-center justify-between rounded-[16px] border border-line bg-paper-raised p-4"
-          >
-            <div>
-              <h2 className="font-semibold">{tool.name}</h2>
-              <p className="text-sm text-ink-soft">
-                {tool.category} · {tool.ownerDisplayName}
-              </p>
-            </div>
-            <Button variant="danger" onClick={() => setPendingId(tool._id)}>
-              Remove
-            </Button>
-          </article>
+            leading={<CategoryIcon category={tool.category} large />}
+            title={tool.name}
+            subtitle={tool.category}
+            facts={[{ icon: User, text: tool.ownerDisplayName }]}
+            danger={
+              <Button variant="danger-ghost" size="sm" onClick={() => setPendingId(tool._id)}>
+                <Trash size={14} aria-hidden="true" />
+                Remove
+              </Button>
+            }
+          />
         ))}
       </div>
       {status === "CanLoadMore" ? (

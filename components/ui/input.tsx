@@ -5,30 +5,14 @@ export function Input({
   className,
   ...props
 }: InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <input
-      className={cn(
-        "h-11 w-full rounded-[8px] border border-line bg-paper-raised px-3 text-sm text-ink placeholder:text-ink-soft/70",
-        className,
-      )}
-      {...props}
-    />
-  );
+  return <input className={cn("input", className)} {...props} />;
 }
 
 export function Textarea({
   className,
   ...props
 }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return (
-    <textarea
-      className={cn(
-        "min-h-28 w-full rounded-[8px] border border-line bg-paper-raised px-3 py-2 text-sm text-ink placeholder:text-ink-soft/70",
-        className,
-      )}
-      {...props}
-    />
-  );
+  return <textarea className={cn("textarea", className)} {...props} />;
 }
 
 export function Label({
@@ -39,7 +23,7 @@ export function Label({
   htmlFor: string;
 }) {
   return (
-    <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-semibold text-ink">
+    <label htmlFor={htmlFor} className="label">
       {children}
     </label>
   );
@@ -48,7 +32,7 @@ export function Label({
 export function FieldError({ message }: { message?: string }) {
   if (!message) return null;
   return (
-    <p className="mt-1 text-sm text-danger" role="alert">
+    <p className="text-xs text-danger" role="alert">
       {message}
     </p>
   );

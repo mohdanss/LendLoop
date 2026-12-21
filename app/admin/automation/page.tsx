@@ -2,12 +2,14 @@
 
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { toast } from "sonner";
-import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { formatTimestamp } from "@/lib/domain/dates";
+import { PageHeader } from "@/components/ui/page-header";
+import { Clock, Lightning } from "@phosphor-icons/react";
+import { RecordCard, RecordTile } from "@/components/ui/record-card";
 
 export default function AdminAutomationPage() {
   const me = useQuery(api.users.me);
@@ -23,26 +25,21 @@ export default function AdminAutomationPage() {
 
   return (
     <div>
-      <h1 className="font-display text-4xl">Automation status</h1>
-      <div className="mt-6 space-y-3">
+      <PageHeader eyebrow="Admin" title="Automation status" />
+      <div className="space-y-3">
         {results.map((event) => (
-          <article
+          <RecordCard
             key={event._id}
-            className="rounded-[16px] border border-line bg-paper-raised p-4"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="font-semibold">{event.summary}</p>
-                <p className="text-sm text-ink-soft">
-                  {event.eventType} · {formatTimestamp(event.createdAt)}
-                </p>
-              </div>
-              <StatusBadge status={event.status} />
-            </div>
-            {event.status === "failed" ? (
-              <div className="mt-3">
+            leading={<RecordTile icon={Lightning} tone={event.status === "failed" ? "violet" : "blue"} />}
+            title={event.summary}
+            subtitle={event.eventType.replaceAll("_", " ")}
+            status={event.status}
+            facts={[{ icon: Clock, text: formatTimestamp(event.createdAt) }]}
+            actions={
+              event.status === "failed" ? (
                 <Button
                   variant="secondary"
+                  size="sm"
                   onClick={async () => {
                     try {
                       await retry({
@@ -58,11 +55,11 @@ export default function AdminAutomationPage() {
                     }
                   }}
                 >
-                  Retry
+                  Retry delivery
                 </Button>
-              </div>
-            ) : null}
-          </article>
+              ) : undefined
+            }
+          />
         ))}
       </div>
       {status === "CanLoadMore" ? (

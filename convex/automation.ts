@@ -9,7 +9,7 @@ import {
   mutation,
   query,
 } from "./_generated/server";
-import { requireAdmin, requireUser } from "./lib/auth";
+import { getCurrentUser, requireAdmin, requireUser } from "./lib/auth";
 import { fail } from "./lib/errors";
 
 const MAX_ATTEMPTS = 5;
@@ -42,6 +42,9 @@ function summarizeEvent(
 ): string {
   if (status === "failed") {
     return errorSummary ?? "Automation failed";
+  }
+  if (status === "skipped") {
+    return errorSummary ?? "Notification skipped because automation is not configured";
   }
   if (status === "mock_logged") {
     return "Notification logged locally because email is not configured";
@@ -139,8 +142,8 @@ export const dispatchEvent = internalAction({
     if (!webhookUrl || !secret) {
       await ctx.runMutation(internal.automation.markAttempt, {
         automationEventId: args.automationEventId,
-        status: "failed",
-        errorSummary: "Automation webhook is not configured",
+        status: "skipped",
+        errorSummary: "Notification skipped because automation is not configured",
       });
       return;
     }
@@ -165,7 +168,10 @@ export const dispatchEvent = internalAction({
     try {
       const response = await fetch(webhookUrl, {
         method: "POST",
-        headers: signedHeaderRecord(signed),
+        headers: {
+          ...signedHeaderRecord(signed),
+          "ngrok-skip-browser-warning": "1",
+        },
         body: rawBody,
       });
       const text = await response.text();
@@ -352,7 +358,8 @@ export const listForLoan = query({
 export const listRecentForViewer = query({
   args: {},
   handler: async (ctx) => {
-    const user = await requireUser(ctx);
+    const user = await getCurrentUser(ctx);
+    if (!user) return [];
     const events = await ctx.db
       .query("automationEvents")
       .withIndex("by_recipient", (q) => q.eq("recipientId", user._id))

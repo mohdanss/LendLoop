@@ -1,5 +1,6 @@
 "use client";
 
+import { BellSimple } from "@phosphor-icons/react";
 import { useQuery } from "convex/react";
 import { StatusBadge } from "@/components/ui/badge";
 import { api } from "@/convex/_generated/api";
@@ -12,12 +13,31 @@ export function RequestAutomation({
   requestId: Id<"borrowRequests">;
 }) {
   const events = useQuery(api.automation.listForRequest, { requestId });
-  return <ActivityList events={events} />;
+  return <ActivityPanel events={events} />;
 }
 
 export function LoanAutomation({ loanId }: { loanId: Id<"loans"> }) {
   const events = useQuery(api.automation.listForLoan, { loanId });
-  return <ActivityList events={events} />;
+  return <ActivityPanel events={events} />;
+}
+
+function ActivityPanel({
+  events,
+}: {
+  events: Parameters<typeof ActivityList>[0]["events"];
+}) {
+  const count = events?.length;
+  return (
+    <details className="record-details">
+      <summary>
+        <BellSimple size={16} aria-hidden="true" />
+        Notification history{count ? ` (${count})` : ""}
+      </summary>
+      <div>
+        <ActivityList events={events} />
+      </div>
+    </details>
+  );
 }
 
 function ActivityList({
@@ -33,10 +53,10 @@ function ActivityList({
     | undefined;
 }) {
   if (events === undefined) {
-    return <p className="text-sm text-ink-soft">Loading automation activity...</p>;
+    return <p className="text-sm text-text-muted">Loading automation activity...</p>;
   }
   if (events.length === 0) {
-    return <p className="text-sm text-ink-soft">No automation history yet.</p>;
+    return <p className="text-sm text-text-muted">No automation history yet.</p>;
   }
   return (
     <ul className="space-y-2">
@@ -44,7 +64,7 @@ function ActivityList({
         <li key={event._id} className="flex items-center justify-between gap-3 text-sm">
           <span>
             {event.summary}
-            <span className="block text-ink-soft">
+            <span className="block text-text-muted">
               {formatTimestamp(event.createdAt)}
             </span>
           </span>

@@ -1,30 +1,35 @@
+import { Binoculars } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
-import { Button } from "./button";
+import { buttonClass } from "./button";
 
 export function EmptyState({
   title,
   description,
   actionHref,
   actionLabel,
+  action,
 }: {
   title: string;
   description: string;
   actionHref?: string;
   actionLabel?: string;
+  action?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-[16px] border border-dashed border-line bg-paper-raised px-6 py-12 text-center">
-      <h2 className="font-display text-2xl text-ink">{title}</h2>
-      <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-soft">
-        {description}
-      </p>
-      {actionHref && actionLabel ? (
-        <div className="mt-5">
-          <Link href={actionHref}>
-            <Button>{actionLabel}</Button>
-          </Link>
+    <div className="card">
+      <div className="empty">
+        <div className="ill" aria-hidden="true">
+          <Binoculars size={40} weight="duotone" />
         </div>
-      ) : null}
+        <h4>{title}</h4>
+        <p>{description}</p>
+        {action}
+        {!action && actionHref && actionLabel ? (
+          <Link href={actionHref} className={buttonClass()}>
+            {actionLabel}
+          </Link>
+        ) : null}
+      </div>
     </div>
   );
 }

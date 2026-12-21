@@ -19,10 +19,12 @@ export function ListingForm({
   initial,
   submitLabel,
   onSubmit,
+  onCancel,
 }: {
   initial?: Partial<ListingInput>;
   submitLabel: string;
   onSubmit: (values: ListingInput) => Promise<void>;
+  onCancel?: () => void;
 }) {
   const [values, setValues] = useState<ListingInput>({
     name: initial?.name ?? "",
@@ -53,7 +55,7 @@ export function ListingForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-xl space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-5">
       <div>
         <Label htmlFor="name">Tool name</Label>
         <Input
@@ -68,7 +70,7 @@ export function ListingForm({
         <Label htmlFor="category">Category</Label>
         <select
           id="category"
-          className="h-11 w-full rounded-[8px] border border-line bg-paper-raised px-3 text-sm"
+          className="select"
           value={values.category}
           onChange={(event) =>
             setValues({
@@ -87,7 +89,7 @@ export function ListingForm({
         <Label htmlFor="condition">Condition</Label>
         <select
           id="condition"
-          className="h-11 w-full rounded-[8px] border border-line bg-paper-raised px-3 text-sm"
+          className="select"
           value={values.condition}
           onChange={(event) =>
             setValues({
@@ -112,16 +114,23 @@ export function ListingForm({
             setValues({ ...values, description: event.target.value })
           }
         />
-        <p className="mt-1 text-xs text-ink-soft">
+        <p className="mt-1 text-xs text-text-muted">
           {values.description.length}/{TOOL_DESCRIPTION_MAX}
         </p>
         <FieldError message={errors.description} />
       </div>
-      <Button type="submit" disabled={pending}>
-        {pending ? "Saving..." : submitLabel}
-      </Button>
-      {success ? (
-        <p className="text-sm font-semibold text-pine" role="status">
+      <div className="modal-actions">
+        {onCancel ? (
+          <Button type="button" variant="tertiary" onClick={onCancel}>
+            Cancel
+          </Button>
+        ) : null}
+        <Button type="submit" loading={pending}>
+          {pending ? "Saving..." : submitLabel}
+        </Button>
+      </div>
+      {success && !onCancel ? (
+        <p className="text-sm font-semibold text-link" role="status">
           Listing saved.
         </p>
       ) : null}

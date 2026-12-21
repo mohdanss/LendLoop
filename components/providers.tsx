@@ -5,6 +5,7 @@ import { ConvexProvider, ConvexReactClient } from "convex/react";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { createContext, useContext, useMemo } from "react";
 import { Toaster } from "sonner";
+import { ThemeProvider } from "@/components/theme-provider";
 import { configuredClerkKey, configuredConvexUrl } from "@/lib/utils";
 
 type AppConfig = {
@@ -56,14 +57,37 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }
 
   const tree = (
-    <AppConfigContext.Provider value={config}>
-      {content}
-      <Toaster position="top-right" richColors />
-    </AppConfigContext.Provider>
+    <ThemeProvider>
+      <AppConfigContext.Provider value={config}>
+        {content}
+        <Toaster position="top-right" richColors closeButton />
+      </AppConfigContext.Provider>
+    </ThemeProvider>
   );
 
   if (clerkKey) {
-    return <ClerkProvider publishableKey={clerkKey}>{tree}</ClerkProvider>;
+    return (
+      <ClerkProvider
+        publishableKey={clerkKey}
+        appearance={{
+          variables: {
+            colorPrimary: "#5631a1",
+            colorBackground: "#ffffff",
+            borderRadius: "10px",
+            fontFamily: "var(--font-body)",
+            fontFamilyButtons: "var(--font-display)",
+          },
+          elements: {
+            card: "shadow-none border border-[#e8e7ed] rounded-2xl",
+            formButtonPrimary:
+              "bg-[#5631a1] hover:bg-[#47278a] shadow-none font-semibold normal-case",
+            footerActionLink: "text-[#5631a1] font-semibold",
+          },
+        }}
+      >
+        {tree}
+      </ClerkProvider>
+    );
   }
   return tree;
 }

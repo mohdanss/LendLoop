@@ -1,5 +1,8 @@
 "use client";
 
+import { WarningCircle } from "@phosphor-icons/react";
+import { Button } from "@/components/ui/button";
+
 export default function ErrorPage({
   reset,
 }: {
@@ -7,18 +10,20 @@ export default function ErrorPage({
   reset: () => void;
 }) {
   return (
-    <main className="mx-auto max-w-lg px-4 py-16">
-      <h1 className="font-display text-3xl">Something went wrong</h1>
-      <p className="mt-3 text-sm text-ink-soft">
-        The page could not be loaded. Try again, and if it keeps happening, come
-        back later.
-      </p>
-      <button
-        className="mt-6 rounded-[8px] bg-pine px-4 py-2 text-sm font-semibold text-white"
-        onClick={reset}
-      >
-        Try again
-      </button>
+    <main className="grid min-h-screen place-items-center px-5">
+      <div className="card card-b max-w-md text-center">
+        <span className="cat-tile lg mx-auto" data-tone="violet">
+          <WarningCircle size={30} weight="duotone" aria-hidden="true" />
+        </span>
+        <h1 className="mt-5 text-2xl">Something went wrong</h1>
+        <p className="mt-3 text-sm leading-6 text-text-muted">
+          The page could not be loaded. Try again, and if it keeps happening,
+          come back in a little while.
+        </p>
+        <div className="mt-6">
+          <Button onClick={reset}>Try again</Button>
+        </div>
+      </div>
     </main>
   );
 }

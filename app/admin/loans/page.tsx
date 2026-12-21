@@ -1,11 +1,13 @@
 "use client";
 
 import { usePaginatedQuery, useQuery } from "convex/react";
-import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { api } from "@/convex/_generated/api";
 import { formatIsoDate } from "@/lib/domain/dates";
+import { PageHeader } from "@/components/ui/page-header";
+import { CalendarBlank, Handshake } from "@phosphor-icons/react";
+import { RecordCard, RecordTile } from "@/components/ui/record-card";
 
 export default function AdminLoansPage() {
   const me = useQuery(api.users.me);
@@ -19,26 +21,23 @@ export default function AdminLoansPage() {
 
   return (
     <div>
-      <h1 className="font-display text-4xl">All loans</h1>
-      <div className="mt-6 space-y-3">
+      <PageHeader eyebrow="Admin" title="All loans" />
+      <div className="space-y-3">
         {results.map((loan) => (
-          <article
+          <RecordCard
             key={loan._id}
-            className="rounded-[16px] border border-line bg-paper-raised p-4"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="font-semibold">{loan.toolName}</h2>
-                <p className="text-sm text-ink-soft">
-                  {loan.borrowerName} from {loan.lenderName}
-                </p>
-                <p className="text-sm text-ink-soft">
-                  {formatIsoDate(loan.startDate)} – {formatIsoDate(loan.endDate)}
-                </p>
-              </div>
-              <StatusBadge status={loan.overdue ? "overdue" : loan.status} />
-            </div>
-          </article>
+            leading={<RecordTile icon={Handshake} tone="cyan" />}
+            title={loan.toolName}
+            subtitle={`${loan.borrowerName} from ${loan.lenderName}`}
+            status={loan.overdue ? "overdue" : loan.status}
+            facts={[
+              {
+                icon: CalendarBlank,
+                text: `${formatIsoDate(loan.startDate)} – ${formatIsoDate(loan.endDate)}`,
+                mono: true,
+              },
+            ]}
+          />
         ))}
       </div>
       {status === "CanLoadMore" ? (
